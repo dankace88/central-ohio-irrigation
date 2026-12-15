@@ -1,0 +1,2276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0f0e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>CMH-HYDRO // Central Ohio Irrigation &amp; Moisture Advisor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            field: {
+              950: '#0b0f0e',
+              900: '#111715',
+              850: '#161e1b',
+              800: '#1c2623',
+              700: '#273531',
+              600: '#354742',
+            },
+            hydro: {
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
+            },
+            foliage: {
+              400: '#4ade80',
+              500: '#22c55e',
+              600: '#16a34a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom hydrological range slider styling */
+    input[type="range"].hydro-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(
+        90deg,
+        #38bdf8 0%,     /* 20F Freeze */
+        #60a5fa 17.6%,  /* 35F Cold */
+        #34d399 41.2%,  /* 55F Cool/Optimal start */
+        #22c55e 68.2%,  /* 78F Optimal end */
+        #f59e0b 81.2%,  /* 89F Warm/High ET */
+        #ef4444 100%    /* 105F Heat Stress */
+      );
+      outline: none;
+      border: 2px solid #273531;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+    }
+
+    input[type="range"].hydro-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 3px solid #0f172a;
+      box-shadow: 0 0 0 2px #38bdf8, 0 4px 10px rgba(0, 0, 0, 0.6);
+      cursor: grab;
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+
+    input[type="range"].hydro-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.08);
+      box-shadow: 0 0 0 3px #4ade80, 0 6px 14px rgba(0, 0, 0, 0.75);
+    }
+
+    input[type="range"].hydro-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.03);
+    }
+
+    input[type="range"].hydro-slider::-moz-range-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 3px solid #0f172a;
+      box-shadow: 0 0 0 2px #38bdf8, 0 4px 10px rgba(0, 0, 0, 0.6);
+      cursor: grab;
+    }
+
+    /* Subtle field grid texture */
+    .bg-field-grid {
+      background-image:
+        linear-gradient(to right, rgba(53, 71, 66, 0.16) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(53, 71, 66, 0.16) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* Custom scrollbar for 14-day forecast strip */
+    .forecast-scroll::-webkit-scrollbar {
+      height: 6px;
+    }
+    .forecast-scroll::-webkit-scrollbar-track {
+      background: #0b0f0e;
+      border-radius: 999px;
+    }
+    .forecast-scroll::-webkit-scrollbar-thumb {
+      background: #273531;
+      border-radius: 999px;
+    }
+    .forecast-scroll::-webkit-scrollbar-thumb:hover {
+      background: #38bdf8;
+    }
+  </style>
+</head>
+<body class="bg-field-950 text-slate-100 font-sans antialiased min-h-screen bg-field-grid selection:bg-sky-500 selection:text-slate-950">
+
+  <!-- Top Header Bar -->
+  <header class="border-b border-field-700 bg-field-900/95 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 to-emerald-500/20 border border-sky-400/40 flex items-center justify-center shrink-0">
+          <!-- Water Drop + Crosshair SVG Icon -->
+          <svg class="w-6 h-6 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+            <circle cx="12" cy="14" r="2.5" class="text-emerald-400" stroke="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-mono text-xs font-bold tracking-widest uppercase px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+              CMH-HYDRO // FIELD PRO
+            </span>
+            <span class="font-mono text-xs text-slate-400 hidden md:inline">39.9612°N, 82.9988°W • USDA ZONE 6b</span>
+          </div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white mt-0.5">
+            Central Ohio Irrigation &amp; Moisture Advisor
+          </h1>
+          <p class="text-xs text-slate-400">Columbus &amp; Central Ohio Technician Scheduling &amp; Hydrological Selector</p>
+        </div>
+      </div>
+
+      <!-- Live Weather Tower & 14-Day Forecast Sync Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <select
+          id="tower-override-select"
+          aria-label="Select NWS FAA Weather Tower"
+          class="bg-field-850 border border-field-600 text-slate-100 text-xs font-mono rounded-xl px-3 py-2 focus:outline-none focus:border-sky-400 cursor-pointer"
+        >
+          <option value="auto">AUTO — Match Region</option>
+          <option value="KCMH">KCMH — John Glenn Intl</option>
+          <option value="KOSU">KOSU — OSU Airport</option>
+          <option value="KTZR">KTZR — Bolton Field</option>
+          <option value="KVTA">KVTA — Newark-Heath</option>
+          <option value="KLCK">KLCK — Rickenbacker Intl</option>
+        </select>
+        <button
+          id="btn-live-weather"
+          type="button"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500 hover:bg-sky-400 active:bg-sky-600 text-slate-950 transition shadow-lg shadow-sky-500/20 cursor-pointer"
+        >
+          <svg id="live-spinner" class="w-4 h-4 hidden animate-spin" viewBox="0 0 24 24" fill="none">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+          <svg id="live-radar-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+            <circle cx="12" cy="12" r="4" />
+          </svg>
+          <span>Sync Live Tower &amp; Forecast</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Status Banner for Live Weather & 14-Day Predictive Forecast -->
+    <div id="weather-status-bar" class="bg-field-850 border-t border-field-700/80 px-4 sm:px-6 py-2 text-xs font-mono text-slate-300">
+      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+        <div class="flex items-center gap-2">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0"></span>
+          <span id="status-text">MODE: NOAA 1991–2020 COLUMBUS NORMALS • Click Sync for Live Tower + 14-Day Forecast</span>
+        </div>
+        <div id="live-telemetry-readout" class="text-sky-300">
+          14-DAY OUTLOOK: NOAA Seasonal Baseline Active
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Top Grid: Left Input Controls (7 cols) & Right Hydrological Readout (5 cols) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- LEFT COLUMN: Input Controls (7 cols on large screens) -->
+      <section class="lg:col-span-7 space-y-5">
+
+        <!-- 1. TEMPERATURE SLIDING SCALE -->
+        <div class="bg-field-900 border border-field-700 rounded-2xl p-5 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <span class="font-mono text-[11px] uppercase tracking-wider text-sky-400 font-semibold">Parameter 01 // Thermal Load</span>
+              <h2 class="text-base sm:text-lg font-bold text-white">Ambient Air Temperature Scale</h2>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button
+                id="btn-temp-minus"
+                type="button"
+                title="Decrease temperature by 5°F"
+                class="px-2.5 py-1.5 rounded-lg bg-field-800 hover:bg-field-700 border border-field-600 text-xs font-mono font-bold text-sky-300 transition cursor-pointer"
+              >
+                -5°F
+              </button>
+              <button
+                id="btn-temp-plus"
+                type="button"
+                title="Increase temperature by 5°F"
+                class="px-2.5 py-1.5 rounded-lg bg-field-800 hover:bg-field-700 border border-field-600 text-xs font-mono font-bold text-amber-300 transition cursor-pointer"
+              >
+                +5°F
+              </button>
+              <button
+                id="btn-snap-historical"
+                type="button"
+                title="Reset temperature to selected month's historical daytime high"
+                class="px-2.5 py-1.5 rounded-lg bg-field-800 hover:bg-field-700 border border-field-600 text-xs font-mono text-slate-200 transition cursor-pointer"
+              >
+                Reset to Month Avg
+              </button>
+            </div>
+          </div>
+
+          <!-- Big Digital Temp & Thermal Band Badge -->
+          <div class="flex flex-wrap items-center justify-between gap-4 bg-field-950/90 border border-field-700 rounded-xl p-4 mb-4">
+            <div class="flex items-baseline gap-3">
+              <span id="temp-display-f" class="font-mono text-4xl sm:text-5xl font-extrabold tracking-tight text-white">75°F</span>
+              <span id="temp-source-tag" class="font-mono text-xs px-2 py-0.5 rounded bg-field-800 text-slate-300 border border-field-700">NOAA NORM</span>
+            </div>
+            <div class="text-right">
+              <div id="thermal-zone-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg font-mono text-xs font-bold uppercase tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                LEVEL 3 • OPTIMAL GROWTH
+              </div>
+              <p id="thermal-zone-sub" class="text-xs text-slate-400 mt-1 font-mono">Standard Evapotranspiration Baseline</p>
+            </div>
+          </div>
+
+          <!-- Range Slider -->
+          <div class="px-1">
+            <input
+              id="temp-slider"
+              type="range"
+              min="20"
+              max="105"
+              step="1"
+              value="75"
+              aria-label="Temperature in Fahrenheit"
+              class="hydro-slider"
+            />
+            <div class="flex justify-between font-mono text-[11px] text-slate-400 mt-2 select-none">
+              <span class="text-sky-400">20°F Freeze</span>
+              <span class="text-blue-300">35°F</span>
+              <span class="text-emerald-400">55°F</span>
+              <span class="text-emerald-300">78°F</span>
+              <span class="text-amber-400">89°F</span>
+              <span class="text-rose-400">105°F Heat</span>
+            </div>
+          </div>
+
+          <!-- Optional Rain Override / Recent Rainfall Input -->
+          <div class="mt-4 pt-3.5 border-t border-field-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="text-xs text-slate-300">
+              <span class="font-semibold text-slate-200">Recent 7-Day Rainfall Override:</span>
+              <span class="text-slate-400 block sm:inline">Adjust if customer yard just received a storm.</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <select
+                id="recent-rain-select"
+                class="bg-field-850 border border-field-600 text-slate-100 text-xs font-mono rounded-lg px-3 py-2 focus:outline-none focus:border-sky-400 cursor-pointer"
+              >
+                <option value="historical">Use Live Radar / NOAA Avg</option>
+                <option value="0.0">Dry Spell (0.00" past 7 days)</option>
+                <option value="0.35">Light Shower (0.35" past 7 days)</option>
+                <option value="0.75">Moderate Rain (0.75" past 7 days)</option>
+                <option value="1.25">Heavy Soaker (1.25"+ past 7 days)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. MONTH OF THE YEAR SELECTOR -->
+        <div class="bg-field-900 border border-field-700 rounded-2xl p-5 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <span class="font-mono text-[11px] uppercase tracking-wider text-sky-400 font-semibold">Parameter 02 // Seasonal Climatology</span>
+              <h2 class="text-base sm:text-lg font-bold text-white">Month of the Year (NOAA 1991–2020)</h2>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-mono text-slate-300 cursor-pointer select-none">
+              <input id="auto-sync-month-temp" type="checkbox" checked class="rounded bg-field-800 border-field-600 text-sky-500 focus:ring-sky-500" />
+              <span>Auto-set Avg High on Month Click</span>
+            </label>
+          </div>
+
+          <div id="month-grid" class="grid grid-cols-4 sm:grid-cols-6 gap-2">
+            <!-- Populated dynamically via JS -->
+          </div>
+
+          <!-- Selected Month Historical Normals Strip -->
+          <div id="month-climate-strip" class="mt-3.5 bg-field-950/90 border border-field-800 rounded-xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <!-- 3. COLUMBUS & CENTRAL OHIO MICRO-REGION SELECTOR -->
+        <div class="bg-field-900 border border-field-700 rounded-2xl p-5 shadow-xl">
+          <div class="mb-3">
+            <span class="font-mono text-[11px] uppercase tracking-wider text-sky-400 font-semibold">Parameter 03 // Sector &amp; Soil Profile</span>
+            <h2 class="text-base sm:text-lg font-bold text-white">Columbus &amp; Central Ohio Sub-Region</h2>
+          </div>
+
+          <div id="region-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <!-- 4. VEGETATION LOADOUT SELECTOR -->
+        <div class="bg-field-900 border border-field-700 rounded-2xl p-5 shadow-xl">
+          <div class="mb-3">
+            <span class="font-mono text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">Parameter 04 // Botanical Loadout</span>
+            <h2 class="text-base sm:text-lg font-bold text-white">Target Vegetation &amp; Root Zone</h2>
+          </div>
+
+          <div id="veg-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+      </section>
+
+      <!-- RIGHT COLUMN: Hydrological & Forecast Readout (5 cols on large screens) -->
+      <aside class="lg:col-span-5 space-y-5">
+
+        <!-- LIVE NWS/FAA WEATHER TOWER TELEMETRY + 14-DAY PREDICTIVE FORECAST PANEL -->
+        <div id="tower-telemetry-card" class="bg-field-900 border border-field-700 rounded-2xl p-5 shadow-xl">
+          <div class="flex items-start justify-between gap-2 pb-3 border-b border-field-800">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                  NWS / FAA TOWER + 14D RADAR
+                </span>
+                <span id="tower-callsign-badge" class="font-mono text-xs font-bold text-white">KOSU</span>
+              </div>
+              <h3 id="tower-station-name" class="text-sm sm:text-base font-bold text-white mt-1">
+                Ohio State University Airport Tower
+              </h3>
+            </div>
+            <span id="tower-obs-time" class="font-mono text-[11px] text-slate-400 text-right">
+              Awaiting Sync
+            </span>
+          </div>
+
+          <!-- 8-Cell Telemetry Grid (6 Live Tower + 2 Predictive 14-Day) -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2 mt-3 font-mono text-xs">
+            <div class="bg-field-950 border border-field-800 rounded-xl p-2.5">
+              <span class="text-[10px] text-slate-500 block">AIR / DEW PT</span>
+              <span id="tower-temp-dew" class="font-bold text-slate-100 mt-0.5 block">--°F / --°F</span>
+            </div>
+            <div class="bg-field-950 border border-field-800 rounded-xl p-2.5">
+              <span class="text-[10px] text-slate-500 block">REL HUMIDITY</span>
+              <span id="tower-humidity" class="font-bold text-sky-300 mt-0.5 block">--%</span>
+            </div>
+            <div class="bg-field-950 border border-field-800 rounded-xl p-2.5">
+              <span class="text-[10px] text-slate-500 block">WIND / GUSTS</span>
+              <span id="tower-wind" class="font-bold text-slate-100 mt-0.5 block">-- mph</span>
+            </div>
+            <div class="bg-field-950 border border-field-800 rounded-xl p-2.5">
+              <span class="text-[10px] text-slate-500 block">BAROMETER</span>
+              <span id="tower-pressure" class="font-bold text-slate-100 mt-0.5 block">--.-- inHg</span>
+            </div>
+            <div class="bg-field-950 border border-field-800 rounded-xl p-2.5">
+              <span class="text-[10px] text-slate-500 block">TOWER RAIN</span>
+              <span id="tower-precip" class="font-bold text-emerald-300 mt-0.5 block">--.--"</span>
+            </div>
+            <div class="bg-field-950 border border-field-800 rounded-xl p-2.5">
+              <span class="text-[10px] text-slate-500 block">PAST 7D RAIN</span>
+              <span id="tower-7d-rain" class="font-bold text-sky-400 mt-0.5 block">--.--"</span>
+            </div>
+            <div class="bg-field-950 border border-sky-500/40 rounded-xl p-2.5">
+              <span class="text-[10px] text-sky-400 block">NEXT 14D RAIN</span>
+              <span id="forecast-14d-rain" class="font-bold text-sky-300 mt-0.5 block">--.--"</span>
+            </div>
+            <div class="bg-field-950 border border-amber-500/40 rounded-xl p-2.5">
+              <span class="text-[10px] text-amber-400 block">14D AVG HIGH</span>
+              <span id="forecast-14d-high" class="font-bold text-amber-300 mt-0.5 block">--°F</span>
+            </div>
+          </div>
+
+          <!-- 14-Day Predictive Weather Strip -->
+          <div class="mt-3 pt-3 border-t border-field-800">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-sky-400 font-semibold">
+                14-Day Predictive Forecast Strip
+              </span>
+              <span id="forecast-strip-source" class="font-mono text-[10px] text-slate-400">
+                NOAA Seasonal Model
+              </span>
+            </div>
+            <div id="forecast-14d-strip" class="forecast-scroll flex gap-2 overflow-x-auto pb-1.5">
+              <!-- Populated dynamically via JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- PRIMARY ECWCS-STYLE HYDROLOGICAL LEVEL CARD -->
+        <div id="primary-output-card" class="bg-field-900 border-2 border-sky-500/60 rounded-2xl p-5 sm:p-6 shadow-2xl relative overflow-hidden">
+          <!-- Top Level Header -->
+          <div class="flex items-start justify-between gap-3 pb-4 border-b border-field-700">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="hydro-level-tag" class="font-mono text-xs font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-md bg-sky-500 text-slate-950">
+                  MOISTURE LEVEL 3
+                </span>
+                <span id="hydro-action-status" class="font-mono text-xs font-bold uppercase text-emerald-400">
+                  ACTIVE MAINTENANCE
+                </span>
+              </div>
+              <h2 id="hydro-protocol-title" class="text-xl sm:text-2xl font-extrabold text-white mt-2">
+                Deep &amp; Infrequent Soak
+              </h2>
+              <p id="hydro-subtitle" class="text-xs sm:text-sm text-slate-300 mt-0.5">
+                Calibrated for Cool-Season Turfgrass • North / Delaware Co.
+              </p>
+            </div>
+          </div>
+
+          <!-- Primary Metrics Grid -->
+          <div class="grid grid-cols-2 gap-3 my-4">
+            <div class="bg-field-950 border border-field-700 rounded-xl p-3.5">
+              <span class="font-mono text-[11px] uppercase text-slate-400 block">Target Weekly Water</span>
+              <div class="flex items-baseline gap-1.5 mt-1">
+                <span id="out-weekly-inches" class="font-mono text-2xl sm:text-3xl font-extrabold text-sky-400">1.05"</span>
+                <span class="font-mono text-xs text-slate-400">/ week</span>
+              </div>
+              <span id="out-net-supplement" class="font-mono text-[11px] text-emerald-400 block mt-1">
+                +0.32" supplemental needed
+              </span>
+            </div>
+
+            <div class="bg-field-950 border border-field-700 rounded-xl p-3.5">
+              <span class="font-mono text-[11px] uppercase text-slate-400 block">Volume Equivalent</span>
+              <div class="flex items-baseline gap-1.5 mt-1">
+                <span id="out-gallons" class="font-mono text-2xl sm:text-3xl font-extrabold text-white">65</span>
+                <span id="out-gallons-unit" class="font-mono text-xs text-slate-400">gal / 100 sq ft</span>
+              </div>
+              <span id="out-eto-rate" class="font-mono text-[11px] text-slate-400 block mt-1">
+                Est. ETo: 0.15" / day
+              </span>
+            </div>
+          </div>
+
+          <!-- Schedule, Runtime & Window Breakdown -->
+          <div class="space-y-2.5 bg-field-950/90 border border-field-800 rounded-xl p-4 text-sm">
+            <div class="flex items-start justify-between gap-3 pb-2.5 border-b border-field-800">
+              <span class="font-mono text-xs text-slate-400 uppercase shrink-0 pt-0.5">Frequency</span>
+              <span id="out-frequency" class="font-semibold text-right text-slate-100">2x per week (Mon / Thu)</span>
+            </div>
+            <div class="flex items-start justify-between gap-3 pb-2.5 border-b border-field-800">
+              <span class="font-mono text-xs text-slate-400 uppercase shrink-0 pt-0.5">Clay Cycle &amp; Soak</span>
+              <span id="out-runtime" class="font-semibold text-right text-sky-300">2 cycles × 16 min (30m soak rest)</span>
+            </div>
+            <div class="flex items-start justify-between gap-3 pb-2.5 border-b border-field-800">
+              <span class="font-mono text-xs text-slate-400 uppercase shrink-0 pt-0.5">Head Calibration</span>
+              <span id="out-head-notes" class="font-mono text-xs text-right text-slate-300">Spray: ~14m/wk • Rotor: ~34m/wk</span>
+            </div>
+            <div class="flex items-start justify-between gap-3">
+              <span class="font-mono text-xs text-slate-400 uppercase shrink-0 pt-0.5">Optimal Window</span>
+              <span id="out-window" class="font-semibold text-right text-emerald-300">04:30 AM – 08:00 AM EDT</span>
+            </div>
+          </div>
+
+          <!-- Frost / Freeze & Fungal Risk Badges -->
+          <div class="mt-4 grid grid-cols-2 gap-2.5 font-mono text-xs">
+            <div id="frost-risk-box" class="rounded-xl p-3 border bg-field-950 border-field-700">
+              <span class="text-[10px] uppercase text-slate-400 block">CMH Frost/Freeze Status</span>
+              <span id="frost-risk-label" class="font-bold text-emerald-400 mt-0.5 block">FROST-FREE WINDOW</span>
+            </div>
+            <div id="fungal-risk-box" class="rounded-xl p-3 border bg-field-950 border-field-700">
+              <span class="text-[10px] uppercase text-slate-400 block">Ohio Humidity / Fungal Risk</span>
+              <span id="fungal-risk-label" class="font-bold text-amber-400 mt-0.5 block">MODERATE (RH 68%)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- HISTORICAL VS. SIMULATED WEATHER COMPARISON PANEL -->
+        <div class="bg-field-900 border border-field-700 rounded-2xl p-5 shadow-xl">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <span class="font-mono text-[11px] uppercase tracking-wider text-sky-400 font-semibold">Telemetry &amp; Climatology</span>
+              <h3 class="text-base font-bold text-white">Historical vs. Selected Conditions</h3>
+            </div>
+            <span id="anomaly-badge" class="font-mono text-xs px-2.5 py-1 rounded-md bg-field-800 text-slate-300 border border-field-600">
+              +0°F vs Norm
+            </span>
+          </div>
+
+          <!-- Visual Temperature Range Bar -->
+          <div class="bg-field-950 border border-field-800 rounded-xl p-3.5 mb-3">
+            <div class="flex justify-between font-mono text-[11px] text-slate-400 mb-1.5">
+              <span><span id="comp-month-name">July</span> Normal Range</span>
+              <span id="comp-norm-range" class="text-slate-200">Low 66°F / High 86°F</span>
+            </div>
+            <div class="relative h-4 bg-field-800 rounded-full overflow-hidden border border-field-700">
+              <!-- Historical Low-to-High Band -->
+              <div id="comp-hist-band" class="absolute top-0 bottom-0 bg-emerald-500/35 border-x border-emerald-400" style="left: 54%; width: 24%;"></div>
+              <!-- Selected Temp Marker -->
+              <div id="comp-selected-marker" class="absolute top-0 bottom-0 w-1.5 bg-sky-400 shadow-[0_0_8px_#38bdf8]" style="left: 65%;"></div>
+            </div>
+            <div class="flex justify-between font-mono text-[10px] text-slate-500 mt-1">
+              <span>20°F</span>
+              <span class="text-emerald-400">■ NOAA Avg Low–High Band</span>
+              <span>105°F</span>
+            </div>
+          </div>
+
+          <!-- Monthly Water Balance Breakdown -->
+          <div class="space-y-2 text-xs font-mono">
+            <div class="flex justify-between py-1.5 border-b border-field-800">
+              <span class="text-slate-400">Monthly Plant Demand:</span>
+              <span id="comp-monthly-demand" class="text-slate-100 font-semibold">4.95 in/mo</span>
+            </div>
+            <div class="flex justify-between py-1.5 border-b border-field-800">
+              <span class="text-slate-400">Effective Rain (<span id="comp-rain-source">NOAA Avg</span>):</span>
+              <span id="comp-effective-rain" class="text-sky-400 font-semibold">3.32 in/mo</span>
+            </div>
+            <div class="flex justify-between py-1.5 items-center">
+              <span class="text-slate-400">Net Monthly Moisture Balance:</span>
+              <span id="comp-moisture-balance" class="font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                -1.63" DEFICIT
+              </span>
+            </div>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- DEDICATED SECTION: 2-MONTH TECHNICIAN CONTROLLER PROGRAMMING SCHEDULE     -->
+    <!-- ========================================================================= -->
+    <section id="technician-scheduler-section" class="bg-field-900 border-2 border-emerald-500/50 rounded-2xl p-5 sm:p-6 shadow-2xl">
+      <!-- Header + Copy Ticket Button -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-field-700">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-mono text-xs font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-md bg-emerald-500 text-slate-950">
+              FIELD SERVICE TOOL // 60-DAY WINDOW
+            </span>
+            <span id="tech-window-label" class="font-mono text-xs font-semibold text-sky-300">
+              MONTH 1 (DAYS 1–30) → MONTH 2 (DAYS 31–60)
+            </span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-2">
+            2-Month Technician Controller Programming Schedule
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-300 mt-0.5">
+            Precision precipitation-rate &amp; DU calculations replacing generic "2–3 days / 7–12m spray / 15–25m rotor" rules between service visits.
+          </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+          <button
+            id="btn-copy-ticket"
+            type="button"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 transition shadow-lg shadow-emerald-500/20 cursor-pointer"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span id="copy-ticket-label">Copy Technician Service Ticket / Controller Summary</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Copy Feedback Message Box (No alert() used) -->
+      <div id="copy-feedback-banner" class="hidden mt-3 px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/50 text-emerald-200 font-mono text-xs flex items-center justify-between">
+        <span id="copy-feedback-text">Controller programming ticket copied to clipboard.</span>
+        <button id="btn-dismiss-copy" type="button" class="text-emerald-300 hover:text-white underline ml-4 cursor-pointer">Dismiss</button>
+      </div>
+
+      <!-- Technician Controller Inputs Bar -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 my-5 bg-field-950/90 border border-field-800 rounded-xl p-4">
+        <!-- Input 1: Sun / Shade Exposure -->
+        <div>
+          <label for="tech-sun-select" class="font-mono text-[11px] uppercase tracking-wider text-sky-400 font-semibold block mb-1.5">
+            1. Sun / Shade Exposure
+          </label>
+          <select
+            id="tech-sun-select"
+            class="w-full bg-field-850 border border-field-600 text-slate-100 text-xs font-mono rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400 cursor-pointer"
+          >
+            <option value="1.00">Full Sun (100% ET)</option>
+            <option value="0.75">Partial Shade / Morning Sun (75% ET)</option>
+            <option value="0.50">Heavy Canopy Shade (50% ET)</option>
+          </select>
+        </div>
+
+        <!-- Input 2: Slope / Runoff Grade -->
+        <div>
+          <label for="tech-slope-select" class="font-mono text-[11px] uppercase tracking-wider text-sky-400 font-semibold block mb-1.5">
+            2. Slope / Runoff Grade
+          </label>
+          <select
+            id="tech-slope-select"
+            class="w-full bg-field-850 border border-field-600 text-slate-100 text-xs font-mono rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400 cursor-pointer"
+          >
+            <option value="flat">Flat 0–3% (Clay Auto-Split &gt;12m)</option>
+            <option value="moderate">Moderate Slope 4–8% (Min 2 Cycles)</option>
+            <option value="steep">Steep Slope &gt;8% (Min 3 Cycles)</option>
+          </select>
+        </div>
+
+        <!-- Input 3: Controller Seasonal Adjust Mode -->
+        <div>
+          <label for="tech-controller-mode" class="font-mono text-[11px] uppercase tracking-wider text-sky-400 font-semibold block mb-1.5">
+            3. Controller Programming Mode
+          </label>
+          <select
+            id="tech-controller-mode"
+            class="w-full bg-field-850 border border-field-600 text-slate-100 text-xs font-mono rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400 cursor-pointer"
+          >
+            <option value="fixed">Fixed Month-by-Month Runtimes</option>
+            <option value="seasonal_adjust">Hunter/Rain Bird Seasonal Adjust %</option>
+          </select>
+        </div>
+
+        <!-- Input 4: Custom Nozzle Precipitation Rate Override -->
+        <div>
+          <label for="tech-pr-override" class="font-mono text-[11px] uppercase tracking-wider text-sky-400 font-semibold block mb-1.5">
+            4. Nozzle Precip Rate (in/hr)
+          </label>
+          <select
+            id="tech-pr-override"
+            class="w-full bg-field-850 border border-field-600 text-slate-100 text-xs font-mono rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400 cursor-pointer"
+          >
+            <option value="standard">Industry Standard Defaults</option>
+            <option value="low_pressure">Low Pressure / Wide Spacing (-15% PR)</option>
+            <option value="high_pressure">High Pressure / Tight Spacing (+15% PR)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Month 1 vs Month 2 Summary Banner Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-5 font-mono text-xs">
+        <div class="bg-field-950 border border-sky-500/40 rounded-xl p-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-sky-400 font-bold uppercase" id="m1-card-header">MONTH 1 • DAYS 1–30</span>
+            <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px]" id="m1-predictive-badge">14D FORECAST BLENDED</span>
+          </div>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span class="text-slate-400">Net Supplemental:</span>
+            <span id="m1-net-in" class="text-lg font-extrabold text-white">0.65" / wk</span>
+          </div>
+          <p id="m1-context-note" class="text-[11px] text-slate-400 mt-1">
+            Calibrated with live thermal load &amp; 14-day rainfall outlook.
+          </p>
+        </div>
+
+        <div class="bg-field-950 border border-emerald-500/40 rounded-xl p-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-emerald-400 font-bold uppercase" id="m2-card-header">MONTH 2 • DAYS 31–60</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px]">NOAA SEASONAL TREND</span>
+          </div>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span class="text-slate-400">Projected Supplemental:</span>
+            <span id="m2-net-in" class="text-lg font-extrabold text-white">0.85" / wk</span>
+          </div>
+          <p id="m2-context-note" class="text-[11px] text-slate-400 mt-1">
+            Projected demand before technician's next 60-day checkup.
+          </p>
+        </div>
+
+        <div class="bg-field-950 border border-amber-500/40 rounded-xl p-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-amber-400 font-bold uppercase">MONTH 2 SEASONAL ADJUST %</span>
+            <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px]">CONTROLLER DIAL</span>
+          </div>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span class="text-slate-400">Step From 100% Baseline:</span>
+            <span id="m2-seasonal-pct" class="text-lg font-extrabold text-amber-300">+25% (Set 125%)</span>
+          </div>
+          <p id="m2-dial-note" class="text-[11px] text-slate-400 mt-1">
+            Set Month 1 at 100%; instruct customer/smart dial to step in 30 days.
+          </p>
+        </div>
+      </div>
+
+      <!-- Precision Formula Reference Strip -->
+      <div class="bg-field-950/70 border border-field-800 rounded-xl px-4 py-2.5 mb-5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-400">
+        <span>FORMULA: <strong class="text-slate-200">Weekly Runtime (min) = (Net Irrigation in × 60) ÷ (Nozzle PR in/hr × Distribution Uniformity DU)</strong></span>
+        <span class="text-emerald-400">SOAK REST: 30–45 MIN BETWEEN CYCLES (OHIO CLAY)</span>
+      </div>
+
+      <!-- Responsive Technician Programming Table (Desktop/Tablet) -->
+      <div class="overflow-x-auto rounded-xl border border-field-700 bg-field-950">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-field-850 border-b border-field-700 font-mono text-[11px] uppercase tracking-wider text-slate-300">
+              <th class="py-3 px-4">Zone Nozzle Type &amp; Specs</th>
+              <th class="py-3 px-4">Days / Week &amp; Schedule</th>
+              <th class="py-3 px-4 text-sky-300">Month 1 (Days 1–30)<br><span class="text-[10px] text-slate-400 font-normal">Total/Day &amp; Cycle Split</span></th>
+              <th class="py-3 px-4 text-emerald-300">Month 2 (Days 31–60)<br><span class="text-[10px] text-slate-400 font-normal">Total/Day &amp; Cycle Split</span></th>
+              <th class="py-3 px-4 text-amber-300">Weekly In.<br><span class="text-[10px] text-slate-400 font-normal">M1 → M2</span></th>
+              <th class="py-3 px-4 text-right">M2 Seasonal<br><span class="text-[10px] text-slate-400 font-normal">Adjust %</span></th>
+            </tr>
+          </thead>
+          <tbody id="tech-schedule-tbody" class="divide-y divide-field-800 text-xs sm:text-sm">
+            <!-- Populated dynamically via JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Mobile / Field Quick-Read Zone Cards (Supplementary detail cards below table) -->
+      <div id="tech-zone-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- OHIO CLAY SOIL & MICRO-CLIMATE FIELD NOTES -->
+    <section class="bg-field-900 border border-field-700 rounded-2xl p-5 shadow-xl">
+      <div class="flex items-center gap-2 mb-3">
+        <svg class="w-5 h-5 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <div>
+          <span class="font-mono text-[10px] uppercase tracking-wider text-emerald-400 block">Agronomic &amp; Soil Doctrine</span>
+          <h3 class="text-base font-bold text-white">Central Ohio Field Execution Notes</h3>
+        </div>
+      </div>
+
+      <ul id="field-notes-list" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <!-- Populated dynamically via JS -->
+      </ul>
+    </section>
+
+  </main>
+
+  <!-- Footer Reference -->
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 border-t border-field-800 text-xs font-mono text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
+    <span>CMH-HYDRO // Climatology: NOAA NCEI 1991–2020 (KCMH) • Live Towers: NWS/FAA ASOS (api.weather.gov)</span>
+    <span>Avg Spring Freeze: Apr 25 • Avg Fall Freeze: Oct 18 • 14-Day Predictive Forecast: Open-Meteo</span>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 0. NWS / FAA ASOS WEATHER TOWERS ACROSS CENTRAL OHIO
+    // =========================================================================
+    const NWS_TOWERS = {
+      KCMH: {
+        id: 'KCMH',
+        name: 'John Glenn Columbus Intl Airport Tower',
+        shortName: 'John Glenn Intl (KCMH)',
+        lat: 39.9980,
+        lon: -82.8919
+      },
+      KOSU: {
+        id: 'KOSU',
+        name: 'Ohio State University Airport Tower',
+        shortName: 'OSU Airport (KOSU)',
+        lat: 40.0798,
+        lon: -83.0730
+      },
+      KTZR: {
+        id: 'KTZR',
+        name: 'Bolton Field Airport Tower',
+        shortName: 'Bolton Field (KTZR)',
+        lat: 39.9011,
+        lon: -83.1369
+      },
+      KVTA: {
+        id: 'KVTA',
+        name: 'Newark-Heath Airport Tower',
+        shortName: 'Newark-Heath (KVTA)',
+        lat: 40.0247,
+        lon: -82.4619
+      },
+      KLCK: {
+        id: 'KLCK',
+        name: 'Rickenbacker Intl Airport Tower',
+        shortName: 'Rickenbacker Intl (KLCK)',
+        lat: 39.8138,
+        lon: -82.9278
+      }
+    };
+
+    // =========================================================================
+    // 1. HISTORICAL COLUMBUS, OH (KCMH) 1991–2020 CLIMATE DATASET
+    // =========================================================================
+    const COLUMBUS_MONTHS = [
+      {
+        index: 0, short: 'JAN', name: 'January',
+        avgHigh: 37, avgLow: 22, precipIn: 2.75, rainyDays: 13, humidity: 74, daylightHrs: 9.7,
+        baseEtoWeekly: 0.15, frostStatus: 'HARD FREEZE / DORMANT', frostTone: 'freeze',
+        seasonNote: 'Ground routinely frozen; residential irrigation backflow preventers and lines must remain blown out and isolated.'
+      },
+      {
+        index: 1, short: 'FEB', name: 'February',
+        avgHigh: 41, avgLow: 25, precipIn: 2.42, rainyDays: 11, humidity: 72, daylightHrs: 10.7,
+        baseEtoWeekly: 0.20, frostStatus: 'HARD FREEZE / DORMANT', frostTone: 'freeze',
+        seasonNote: 'Freeze-thaw cycles dominate Central Ohio clay soils. Keep irrigation systems winterized.'
+      },
+      {
+        index: 2, short: 'MAR', name: 'March',
+        avgHigh: 52, avgLow: 33, precipIn: 3.45, rainyDays: 13, humidity: 68, daylightHrs: 12.0,
+        baseEtoWeekly: 0.45, frostStatus: 'FREQUENT NIGHT FREEZES', frostTone: 'caution',
+        seasonNote: 'Early spring snowmelt and rain saturate glacial till clay. Do not charge exterior lines until mid-April.'
+      },
+      {
+        index: 3, short: 'APR', name: 'April',
+        avgHigh: 65, avgLow: 43, precipIn: 3.74, rainyDays: 13, humidity: 63, daylightHrs: 13.3,
+        baseEtoWeekly: 0.75, frostStatus: 'AVG LAST FROST: APR 25', frostTone: 'caution',
+        seasonNote: 'Average Columbus last spring frost occurs around April 25. Spring start-up testing can be performed late April with conservative runtimes.'
+      },
+      {
+        index: 4, short: 'MAY', name: 'May',
+        avgHigh: 75, avgLow: 54, precipIn: 4.18, rainyDays: 14, humidity: 65, daylightHrs: 14.4,
+        baseEtoWeekly: 1.05, frostStatus: 'FROST-FREE WINDOW', frostTone: 'safe',
+        seasonNote: 'Peak spring growth surge. Newly planted perennials, annuals, and trees require monitoring during dry 5-day stretches.'
+      },
+      {
+        index: 5, short: 'JUN', name: 'June',
+        avgHigh: 83, avgLow: 63, precipIn: 4.35, rainyDays: 12, humidity: 68, daylightHrs: 15.0,
+        baseEtoWeekly: 1.30, frostStatus: 'FROST-FREE WINDOW', frostTone: 'safe',
+        seasonNote: 'Longest daylight hours of the year. Convective thunderstorms can miss neighborhoods unevenly—verify rain sensor operation.'
+      },
+      {
+        index: 6, short: 'JUL', name: 'July',
+        avgHigh: 86, avgLow: 66, precipIn: 4.42, rainyDays: 11, humidity: 70, daylightHrs: 14.7,
+        baseEtoWeekly: 1.45, frostStatus: 'FROST-FREE WINDOW', frostTone: 'safe',
+        seasonNote: 'Peak Ohio heat & humidity. Water strictly before 8:00 AM to prevent Brown Patch and Dollar Spot fungus on turf.'
+      },
+      {
+        index: 7, short: 'AUG', name: 'August',
+        avgHigh: 85, avgLow: 65, precipIn: 3.55, rainyDays: 9, humidity: 71, daylightHrs: 13.7,
+        baseEtoWeekly: 1.35, frostStatus: 'FROST-FREE WINDOW', frostTone: 'safe',
+        seasonNote: 'Late-summer dry spells frequently develop in Central Ohio as convective storms taper off. Deep root watering is critical.'
+      },
+      {
+        index: 8, short: 'SEP', name: 'September',
+        avgHigh: 78, avgLow: 57, precipIn: 3.12, rainyDays: 9, humidity: 70, daylightHrs: 12.5,
+        baseEtoWeekly: 0.95, frostStatus: 'FROST-FREE WINDOW', frostTone: 'safe',
+        seasonNote: 'Prime fall overseeding & aeration window in Columbus. Newly seeded turf requires light, frequent surface misting.'
+      },
+      {
+        index: 9, short: 'OCT', name: 'October',
+        avgHigh: 65, avgLow: 45, precipIn: 2.86, rainyDays: 10, humidity: 69, daylightHrs: 11.1,
+        baseEtoWeekly: 0.55, frostStatus: 'AVG FIRST FROST: OCT 18', frostTone: 'caution',
+        seasonNote: 'Average first fall freeze hits around Oct 18. Schedule compressed-air sprinkler blowout by late October.'
+      },
+      {
+        index: 10, short: 'NOV', name: 'November',
+        avgHigh: 52, avgLow: 35, precipIn: 2.98, rainyDays: 11, humidity: 71, daylightHrs: 10.0,
+        baseEtoWeekly: 0.25, frostStatus: 'FREEZE / WINTERIZE', frostTone: 'freeze',
+        seasonNote: 'Ensure all backflow preventer valves are drained at 45° and underground zones blown clear before hard freeze.'
+      },
+      {
+        index: 11, short: 'DEC', name: 'December',
+        avgHigh: 41, avgLow: 27, precipIn: 3.10, rainyDays: 13, humidity: 75, daylightHrs: 9.4,
+        baseEtoWeekly: 0.15, frostStatus: 'HARD FREEZE / DORMANT', frostTone: 'freeze',
+        seasonNote: 'Full winter dormancy across Central Ohio. Zero irrigation required; rely on natural winter precipitation.'
+      }
+    ];
+
+    // =========================================================================
+    // 2. CENTRAL OHIO MICRO-REGIONS & SOIL / MICROCLIMATE MODIFIERS
+    // =========================================================================
+    const COLUMBUS_REGIONS = [
+      {
+        id: 'downtown',
+        towerId: 'KCMH',
+        code: 'SEC-01 // CORE',
+        name: 'Downtown / Urban Core',
+        areas: 'Short North, German Village, Arena District, Victorian Village',
+        tempOffset: +3,
+        etMultiplier: 1.12,
+        soilType: 'Compacted Urban Fill & Raised Planters',
+        infiltrationRate: '0.25 in/hr (Low permeability)',
+        soilNote: 'Urban heat island adds ~3°F and elevates nighttime lows. Paved surrounds radiate heat, accelerating container and street-tree moisture loss.'
+      },
+      {
+        id: 'north',
+        towerId: 'KOSU',
+        code: 'SEC-02 // NORTH',
+        name: 'North / Delaware County',
+        areas: 'Dublin, Powell, Westerville, Worthington, Lewis Center',
+        tempOffset: -1,
+        etMultiplier: 0.98,
+        soilType: 'Heavy Wisconsinan Glacial Till Clay',
+        infiltrationRate: '0.20 in/hr (Very slow percolation)',
+        soilNote: 'Dense glacial clay holds water tightly but puddles rapidly. Mandatory Cycle-and-Soak scheduling prevents runoff into Olentangy/Scioto tributaries.'
+      },
+      {
+        id: 'west',
+        towerId: 'KTZR',
+        code: 'SEC-03 // WEST',
+        name: 'West / Darby Plains',
+        areas: 'Hilliard, Grove City, Plain City, West Jefferson',
+        tempOffset: 0,
+        etMultiplier: 1.15,
+        soilType: 'Flat Crosby-Kokomo Clay Loam',
+        infiltrationRate: '0.30 in/hr (Moderate-slow)',
+        soilNote: 'Open agricultural plains allow unobstructed westerly winds (+15% wind evapotranspiration). Water early morning when winds are calmest.'
+      },
+      {
+        id: 'east',
+        towerId: 'KVTA',
+        code: 'SEC-04 // EAST',
+        name: 'East / Licking Uplands',
+        areas: 'New Albany, Gahanna, Reynoldsburg, Pickerington, Pataskala',
+        tempOffset: 0,
+        etMultiplier: 1.03,
+        soilType: 'Rolling Silt-Clay Loam & Uplands',
+        infiltrationRate: '0.32 in/hr (Slope runoff prone)',
+        soilNote: 'Gently rolling terrain increases gravitational runoff on sloped lawns. Split sprinkler runtimes into 2–3 shorter soak cycles.'
+      },
+      {
+        id: 'south',
+        towerId: 'KLCK',
+        code: 'SEC-05 // SOUTH',
+        name: 'South / Scioto River Valley',
+        areas: 'Canal Winchester, Groveport, Lithopolis, Circleville',
+        tempOffset: +2,
+        etMultiplier: 1.07,
+        soilType: 'Alluvial Bottomland Loam & Gravel Terrace',
+        infiltrationRate: '0.45 in/hr (Faster drainage)',
+        soilNote: 'Warmer river-bottom microclimate with sandier alluvial pockets that drain faster than northern clay—monitor root zones sooner during dry spells.'
+      }
+    ];
+
+    // =========================================================================
+    // 3. VEGETATION TYPES & CROP COEFFICIENTS (Kc)
+    // =========================================================================
+    const VEGETATION_TYPES = [
+      {
+        id: 'turf',
+        code: 'VEG-A',
+        name: 'Cool-Season Turfgrass',
+        examples: 'Kentucky Bluegrass, Tall Fescue, Perennial Ryegrass',
+        kc: 0.85,
+        rootDepth: '4–6 inches',
+        unitType: 'area',
+        frequencyActive: '2x / week (Deep & Infrequent)',
+        frequencyHot: '3x / week (Split Cycle-and-Soak)',
+        precipRateInPerHr: 0.65,
+        dormantCapable: true,
+        guidance: 'Encourage 5–6" deep roots by watering deeply twice weekly rather than shallow daily sprinkles. Mow at 3.5–4" in summer to shade soil.'
+      },
+      {
+        id: 'annuals',
+        code: 'VEG-B',
+        name: 'Annual Flowers & Beds',
+        examples: 'Petunias, Geraniums, Marigolds, Impatiens, Hanging Baskets',
+        kc: 1.05,
+        rootDepth: '4–8 inches (Mulched Beds & Potting Mix)',
+        unitType: 'area',
+        frequencyActive: '3x / week (Check top 1" soil)',
+        frequencyHot: '4–5x / week (Morning drip/micro-spray)',
+        precipRateInPerHr: 0.85,
+        dormantCapable: false,
+        guidance: 'Annual flower beds and raised planters lack the moisture reserve of deep Ohio clay. In 85°F+ weather, frequent morning cycles prevent wilting.'
+      },
+      {
+        id: 'perennials',
+        code: 'VEG-C',
+        name: 'Perennials & Shrubs',
+        examples: 'Hostas, Daylilies, Hydrangeas, Viburnum, Boxwoods, Coneflower',
+        kc: 0.75,
+        rootDepth: '8–16 inches',
+        unitType: 'area',
+        frequencyActive: '2x / week (Base drip/soaker)',
+        frequencyHot: '2–3x / week + 2–3" hardwood mulch',
+        precipRateInPerHr: 0.70,
+        dormantCapable: true,
+        guidance: 'Established perennials and foundation shrubs prefer deep root-zone saturation via drip or low-angle nozzles to keep foliage dry and prevent fungal leaf spot.'
+      },
+      {
+        id: 'new_trees',
+        code: 'VEG-D',
+        name: 'Newly Planted Trees',
+        examples: 'Planted < 2 Years Ago (Maples, Oaks, Serviceberry, Evergreens)',
+        kc: 1.05,
+        rootDepth: '10–16 inches (Root ball zone)',
+        unitType: 'tree',
+        frequencyActive: '2x / week (Slow bubbler/drip at root ball)',
+        frequencyHot: '3x / week (10–15 gal per inch trunk caliper)',
+        precipRateInPerHr: 0.60,
+        dormantCapable: false,
+        guidance: 'Apply 10–15 gallons per inch of trunk diameter directly over the root ball and immediate backfill ring—surrounding Ohio clay can wick water away.'
+      },
+      {
+        id: 'mature_trees',
+        code: 'VEG-E',
+        name: 'Mature Canopy Trees',
+        examples: 'Established > 2 Years (Shade Oaks, Maples, Spruce, Arborvitae)',
+        kc: 0.55,
+        rootDepth: '18–36 inches (Drip-line feeder roots)',
+        unitType: 'tree',
+        frequencyActive: '1x / week or every 10 days in dry spells',
+        frequencyHot: '1–2x / week deep soak at canopy drip line',
+        precipRateInPerHr: 0.50,
+        dormantCapable: true,
+        guidance: 'Water slowly along the outer canopy drip line, not against the trunk. Evergreens need a deep root soak in Oct/Nov before winter ground freeze.'
+      },
+      {
+        id: 'vegetables',
+        code: 'VEG-F',
+        name: 'Vegetable / Raised Beds',
+        examples: 'Tomatoes, Peppers, Sweet Corn, Leafy Greens, Herbs',
+        kc: 1.10,
+        rootDepth: '6–12 inches',
+        unitType: 'area',
+        frequencyActive: '2–3x / week (Consistent soil moisture)',
+        frequencyHot: '3–4x / week (Prevent blossom-end rot)',
+        precipRateInPerHr: 0.80,
+        dormantCapable: false,
+        guidance: 'Consistent moisture prevents blossom-end rot in Ohio tomatoes and bitterness in greens. Inline drip under straw mulch cuts evaporation by ~40%.'
+      }
+    ];
+
+    // =========================================================================
+    // 4. STANDARD CONTROLLER NOZZLE PROFILES (FOR 2-MONTH TECH SCHEDULER)
+    // =========================================================================
+    const CONTROLLER_NOZZLE_PROFILES = [
+      {
+        id: 'fixed_spray',
+        name: 'Fixed Spray Zones',
+        hardware: '12\'–15\' Pop-Up Sprays (Rain Bird 1800 / Hunter Pro-Spray)',
+        basePr: 1.50,
+        du: 0.65,
+        maxSingleCycleMin: 8,
+        replacesRule: 'Replaces generic 7–12 min guesswork'
+      },
+      {
+        id: 'gear_rotor',
+        name: 'Gear-Drive Rotor Zones',
+        hardware: 'Hunter PGP / I-20 • Rain Bird 5000 Series',
+        basePr: 0.42,
+        du: 0.72,
+        maxSingleCycleMin: 22,
+        replacesRule: 'Replaces generic 15–25 min guesswork'
+      },
+      {
+        id: 'rotary_nozzle',
+        name: 'High-Efficiency Rotary Nozzles',
+        hardware: 'Hunter MP Rotator • Rain Bird R-VAN',
+        basePr: 0.45,
+        du: 0.78,
+        maxSingleCycleMin: 24,
+        replacesRule: 'Matched-precipitation high-DU nozzles'
+      },
+      {
+        id: 'drip_micro',
+        name: 'Drip / Micro-Irrigation Zones',
+        hardware: '0.6–0.9 GPH Inline Drip / Tree Bubblers',
+        basePr: 0.75,
+        du: 0.90,
+        maxSingleCycleMin: 35,
+        replacesRule: 'Low-evaporation root-zone delivery'
+      }
+    ];
+
+    // =========================================================================
+    // 5. APPLICATION STATE
+    // =========================================================================
+    const currentDate = new Date();
+    const state = {
+      tempF: COLUMBUS_MONTHS[currentDate.getMonth()].avgHigh,
+      monthIdx: currentDate.getMonth(),
+      regionId: 'north',
+      towerOverride: 'auto',
+      vegId: 'turf',
+      recentRainMode: 'historical',
+      techSunFactor: 1.00,
+      techSlope: 'flat',
+      techControllerMode: 'fixed',
+      techPrMode: 'standard',
+      liveWeather: null,
+      lastTicketText: ''
+    };
+
+    // =========================================================================
+    // 6. DOM REFERENCES
+    // =========================================================================
+    const els = {
+      tempSlider: document.getElementById('temp-slider'),
+      tempDisplayF: document.getElementById('temp-display-f'),
+      tempSourceTag: document.getElementById('temp-source-tag'),
+      thermalZoneBadge: document.getElementById('thermal-zone-badge'),
+      thermalZoneSub: document.getElementById('thermal-zone-sub'),
+      btnTempMinus: document.getElementById('btn-temp-minus'),
+      btnTempPlus: document.getElementById('btn-temp-plus'),
+      btnSnapHistorical: document.getElementById('btn-snap-historical'),
+      autoSyncMonthTemp: document.getElementById('auto-sync-month-temp'),
+      recentRainSelect: document.getElementById('recent-rain-select'),
+      monthGrid: document.getElementById('month-grid'),
+      monthClimateStrip: document.getElementById('month-climate-strip'),
+      regionGrid: document.getElementById('region-grid'),
+      vegGrid: document.getElementById('veg-grid'),
+      towerOverrideSelect: document.getElementById('tower-override-select'),
+      btnLiveWeather: document.getElementById('btn-live-weather'),
+      liveSpinner: document.getElementById('live-spinner'),
+      liveRadarIcon: document.getElementById('live-radar-icon'),
+      statusDot: document.getElementById('status-dot'),
+      statusText: document.getElementById('status-text'),
+      liveTelemetryReadout: document.getElementById('live-telemetry-readout'),
+
+      towerCallsignBadge: document.getElementById('tower-callsign-badge'),
+      towerStationName: document.getElementById('tower-station-name'),
+      towerObsTime: document.getElementById('tower-obs-time'),
+      towerTempDew: document.getElementById('tower-temp-dew'),
+      towerHumidity: document.getElementById('tower-humidity'),
+      towerWind: document.getElementById('tower-wind'),
+      towerPressure: document.getElementById('tower-pressure'),
+      towerPrecip: document.getElementById('tower-precip'),
+      tower7dRain: document.getElementById('tower-7d-rain'),
+      forecast14dRain: document.getElementById('forecast-14d-rain'),
+      forecast14dHigh: document.getElementById('forecast-14d-high'),
+      forecastStripSource: document.getElementById('forecast-strip-source'),
+      forecast14dStrip: document.getElementById('forecast-14d-strip'),
+
+      primaryOutputCard: document.getElementById('primary-output-card'),
+      hydroLevelTag: document.getElementById('hydro-level-tag'),
+      hydroActionStatus: document.getElementById('hydro-action-status'),
+      hydroProtocolTitle: document.getElementById('hydro-protocol-title'),
+      hydroSubtitle: document.getElementById('hydro-subtitle'),
+      outWeeklyInches: document.getElementById('out-weekly-inches'),
+      outNetSupplement: document.getElementById('out-net-supplement'),
+      outGallons: document.getElementById('out-gallons'),
+      outGallonsUnit: document.getElementById('out-gallons-unit'),
+      outEtoRate: document.getElementById('out-eto-rate'),
+      outFrequency: document.getElementById('out-frequency'),
+      outRuntime: document.getElementById('out-runtime'),
+      outHeadNotes: document.getElementById('out-head-notes'),
+      outWindow: document.getElementById('out-window'),
+      frostRiskBox: document.getElementById('frost-risk-box'),
+      frostRiskLabel: document.getElementById('frost-risk-label'),
+      fungalRiskBox: document.getElementById('fungal-risk-box'),
+      fungalRiskLabel: document.getElementById('fungal-risk-label'),
+
+      anomalyBadge: document.getElementById('anomaly-badge'),
+      compMonthName: document.getElementById('comp-month-name'),
+      compNormRange: document.getElementById('comp-norm-range'),
+      compHistBand: document.getElementById('comp-hist-band'),
+      compSelectedMarker: document.getElementById('comp-selected-marker'),
+      compMonthlyDemand: document.getElementById('comp-monthly-demand'),
+      compRainSource: document.getElementById('comp-rain-source'),
+      compEffectiveRain: document.getElementById('comp-effective-rain'),
+      compMoistureBalance: document.getElementById('comp-moisture-balance'),
+
+      techWindowLabel: document.getElementById('tech-window-label'),
+      btnCopyTicket: document.getElementById('btn-copy-ticket'),
+      copyTicketLabel: document.getElementById('copy-ticket-label'),
+      copyFeedbackBanner: document.getElementById('copy-feedback-banner'),
+      copyFeedbackText: document.getElementById('copy-feedback-text'),
+      btnDismissCopy: document.getElementById('btn-dismiss-copy'),
+      techSunSelect: document.getElementById('tech-sun-select'),
+      techSlopeSelect: document.getElementById('tech-slope-select'),
+      techControllerMode: document.getElementById('tech-controller-mode'),
+      techPrOverride: document.getElementById('tech-pr-override'),
+      m1CardHeader: document.getElementById('m1-card-header'),
+      m1PredictiveBadge: document.getElementById('m1-predictive-badge'),
+      m1NetIn: document.getElementById('m1-net-in'),
+      m1ContextNote: document.getElementById('m1-context-note'),
+      m2CardHeader: document.getElementById('m2-card-header'),
+      m2NetIn: document.getElementById('m2-net-in'),
+      m2ContextNote: document.getElementById('m2-context-note'),
+      m2SeasonalPct: document.getElementById('m2-seasonal-pct'),
+      m2DialNote: document.getElementById('m2-dial-note'),
+      techScheduleTbody: document.getElementById('tech-schedule-tbody'),
+      techZoneCards: document.getElementById('tech-zone-cards'),
+
+      fieldNotesList: document.getElementById('field-notes-list')
+    };
+
+    function getActiveTower() {
+      if (state.towerOverride !== 'auto' && NWS_TOWERS[state.towerOverride]) {
+        return NWS_TOWERS[state.towerOverride];
+      }
+      const region = COLUMBUS_REGIONS.find((r) => r.id === state.regionId) || COLUMBUS_REGIONS[1];
+      return NWS_TOWERS[region.towerId] || NWS_TOWERS.KCMH;
+    }
+
+    function buildSeasonal14DayFallback(monthIdx) {
+      const month = COLUMBUS_MONTHS[monthIdx];
+      const nextMonth = COLUMBUS_MONTHS[(monthIdx + 1) % 12];
+      const dailyRainAvg = month.precipIn / 30.4;
+      const days = [];
+      const baseDate = new Date();
+      for (let i = 0; i < 14; i++) {
+        const d = new Date(baseDate);
+        d.setDate(baseDate.getDate() + i);
+        const blend = i / 14;
+        const hi = Math.round(month.avgHigh * (1 - blend) + nextMonth.avgHigh * blend + ((i % 3) - 1) * 2);
+        const lo = Math.round(month.avgLow * (1 - blend) + nextMonth.avgLow * blend + ((i % 2) === 0 ? 1 : -1));
+        const isRainySlot = (i % 4 === 2) || (i % 7 === 5);
+        const precip = isRainySlot ? Number((dailyRainAvg * 3.1).toFixed(2)) : 0.00;
+        const pop = isRainySlot ? Math.min(75, Math.round((month.rainyDays / 30) * 140)) : 15;
+        days.push({
+          dateLabel: d.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }),
+          highF: hi,
+          lowF: lo,
+          precipProb: pop,
+          precipIn: precip
+        });
+      }
+      return days;
+    }
+
+    // =========================================================================
+    // 7. INITIALIZATION OF SELECTOR GRIDS
+    // =========================================================================
+    function renderMonthButtons() {
+      els.monthGrid.innerHTML = COLUMBUS_MONTHS.map((m) => {
+        const active = m.index === state.monthIdx;
+        return `
+          <button
+            type="button"
+            data-month="${m.index}"
+            class="month-btn flex flex-col items-center justify-center py-2 px-1.5 rounded-xl border font-mono transition cursor-pointer ${
+              active
+                ? 'bg-sky-500/20 border-sky-400 text-white shadow-md shadow-sky-500/10'
+                : 'bg-field-950/80 border-field-800 text-slate-400 hover:border-field-600 hover:text-slate-200'
+            }"
+          >
+            <span class="text-xs font-bold">${m.short}</span>
+            <span class="text-[10px] ${active ? 'text-sky-300' : 'text-slate-500'}">${m.avgHigh}°/${m.avgLow}°</span>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.month-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.month, 10);
+          state.monthIdx = idx;
+          if (els.autoSyncMonthTemp.checked) {
+            state.tempF = COLUMBUS_MONTHS[idx].avgHigh;
+            els.tempSlider.value = state.tempF;
+          }
+          renderMonthButtons();
+          recalculate();
+        });
+      });
+    }
+
+    function renderRegionButtons() {
+      els.regionGrid.innerHTML = COLUMBUS_REGIONS.map((reg) => {
+        const active = reg.id === state.regionId;
+        const offsetStr = reg.tempOffset === 0 ? '±0°F' : (reg.tempOffset > 0 ? `+${reg.tempOffset}°F` : `${reg.tempOffset}°F`);
+        return `
+          <button
+            type="button"
+            data-region="${reg.id}"
+            class="region-btn text-left p-3 rounded-xl border transition cursor-pointer ${
+              active
+                ? 'bg-sky-500/15 border-sky-400 text-white shadow-md'
+                : 'bg-field-950/80 border-field-800 text-slate-300 hover:border-field-600'
+            }"
+          >
+            <div class="flex items-center justify-between font-mono text-[10px] mb-1">
+              <span class="${active ? 'text-sky-300 font-bold' : 'text-slate-400'}">${reg.code} • ${reg.towerId}</span>
+              <span class="px-1.5 py-0.5 rounded bg-field-850 text-slate-300 border border-field-700">${offsetStr} Micro</span>
+            </div>
+            <div class="font-bold text-sm text-white">${reg.name}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5 line-clamp-1">${reg.areas}</div>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.region-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.regionId = btn.dataset.region;
+          renderRegionButtons();
+          if (state.liveWeather && state.towerOverride === 'auto') {
+            fetchLiveTowerTelemetry();
+          } else {
+            recalculate();
+          }
+        });
+      });
+    }
+
+    function renderVegButtons() {
+      els.vegGrid.innerHTML = VEGETATION_TYPES.map((veg) => {
+        const active = veg.id === state.vegId;
+        return `
+          <button
+            type="button"
+            data-veg="${veg.id}"
+            class="veg-btn text-left p-3 rounded-xl border transition cursor-pointer ${
+              active
+                ? 'bg-emerald-500/15 border-emerald-400 text-white shadow-md'
+                : 'bg-field-950/80 border-field-800 text-slate-300 hover:border-field-600'
+            }"
+          >
+            <div class="flex items-center justify-between font-mono text-[10px] mb-1">
+              <span class="${active ? 'text-emerald-300 font-bold' : 'text-slate-400'}">${veg.code}</span>
+              <span class="px-1.5 py-0.5 rounded bg-field-850 text-slate-300 border border-field-700">Kc ${veg.kc.toFixed(2)}</span>
+            </div>
+            <div class="font-bold text-sm text-white">${veg.name}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5 line-clamp-1">${veg.examples}</div>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.veg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.vegId = btn.dataset.veg;
+          renderVegButtons();
+          recalculate();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 8. HYDROLOGICAL & AGRONOMIC CALCULATION ENGINE (LEVEL 0 - LEVEL 6)
+    // =========================================================================
+    function getThermalClassification(tempF) {
+      if (tempF < 35) {
+        return {
+          zone: 'LEVEL 0 • FREEZE / WINTERIZED',
+          sub: 'Sub-freezing threshold — Line blowout & isolation required',
+          badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/50',
+          borderClass: 'border-sky-400/80',
+          levelTag: 'MOISTURE LEVEL 0',
+          levelBg: 'bg-sky-400 text-slate-950',
+          actionText: 'SYSTEM LOCKOUT / WINTERIZED',
+          actionColor: 'text-sky-300'
+        };
+      } else if (tempF <= 45) {
+        return {
+          zone: 'LEVEL 1 • DORMANT / STANDBY',
+          sub: 'Near-dormant root uptake — Hold irrigation',
+          badgeClass: 'bg-indigo-500/20 text-indigo-300 border-indigo-400/50',
+          borderClass: 'border-indigo-500/70',
+          levelTag: 'MOISTURE LEVEL 1',
+          levelBg: 'bg-indigo-400 text-slate-950',
+          actionText: 'DORMANT STANDBY',
+          actionColor: 'text-indigo-300'
+        };
+      } else if (tempF <= 55) {
+        return {
+          zone: 'LEVEL 2 • COOL / TRANSITIONAL',
+          sub: 'Low evapotranspiration — Minimal supplemental water',
+          badgeClass: 'bg-blue-500/20 text-blue-300 border-blue-400/50',
+          borderClass: 'border-blue-500/70',
+          levelTag: 'MOISTURE LEVEL 2',
+          levelBg: 'bg-blue-400 text-slate-950',
+          actionText: 'SPOT WATER / LIGHT CYCLE',
+          actionColor: 'text-blue-300'
+        };
+      } else if (tempF <= 75) {
+        return {
+          zone: 'LEVEL 3 • OPTIMAL GROWTH',
+          sub: 'Balanced photosynthesis & moderate soil evaporation',
+          badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50',
+          borderClass: 'border-emerald-500/70',
+          levelTag: 'MOISTURE LEVEL 3',
+          levelBg: 'bg-emerald-400 text-slate-950',
+          actionText: 'ACTIVE MAINTENANCE',
+          actionColor: 'text-emerald-400'
+        };
+      } else if (tempF <= 84) {
+        return {
+          zone: 'LEVEL 4 • WARM / HIGH EVAPOTRANSPIRATION',
+          sub: 'Elevated vapor pressure deficit — Deep root soak advised',
+          badgeClass: 'bg-teal-500/20 text-teal-300 border-teal-400/50',
+          borderClass: 'border-teal-500/75',
+          levelTag: 'MOISTURE LEVEL 4',
+          levelBg: 'bg-teal-400 text-slate-950',
+          actionText: 'ELEVATED DEMAND',
+          actionColor: 'text-teal-300'
+        };
+      } else if (tempF <= 93) {
+        return {
+          zone: 'LEVEL 5 • HOT / SUMMER PEAK',
+          sub: 'Rapid soil moisture depletion — Split cycle-and-soak required',
+          badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
+          borderClass: 'border-amber-500/75',
+          levelTag: 'MOISTURE LEVEL 5',
+          levelBg: 'bg-amber-400 text-slate-950',
+          actionText: 'HIGH SUMMER DEMAND',
+          actionColor: 'text-amber-300'
+        };
+      } else {
+        return {
+          zone: 'LEVEL 6 • EXTREME HEAT STRESS',
+          sub: 'Severe thermal load — Critical moisture & fungal vigilance',
+          badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-400/50',
+          borderClass: 'border-rose-500/80',
+          levelTag: 'MOISTURE LEVEL 6',
+          levelBg: 'bg-rose-500 text-white',
+          actionText: 'EXTREME HEAT PROTOCOL',
+          actionColor: 'text-rose-400'
+        };
+      }
+    }
+
+    function computeTempFactor(tempF) {
+      if (tempF < 35) return 0.0;
+      if (tempF <= 55) return 0.35 + ((tempF - 35) / 20) * 0.30;
+      if (tempF <= 78) return 0.65 + ((tempF - 55) / 23) * 0.45;
+      if (tempF <= 89) return 1.10 + ((tempF - 78) / 11) * 0.35;
+      return 1.45 + ((tempF - 89) / 16) * 0.40;
+    }
+
+    function render14DayForecastStrip(days, isLive) {
+      els.forecastStripSource.textContent = isLive ? 'Live Open-Meteo 14D' : 'NOAA Seasonal Baseline';
+      els.forecast14dStrip.innerHTML = days.map((d) => {
+        const hasMeasurableRain = d.precipIn >= 0.10;
+        return `
+          <div class="min-w-[74px] shrink-0 rounded-xl p-2 border font-mono text-center ${
+            hasMeasurableRain
+              ? 'bg-sky-950/50 border-sky-500/40'
+              : 'bg-field-950 border-field-800'
+          }">
+            <span class="text-[10px] text-slate-400 block">${d.dateLabel}</span>
+            <span class="text-xs font-bold text-white block mt-0.5">${d.highF}°<span class="text-slate-500 font-normal">/${d.lowF}°</span></span>
+            <span class="text-[10px] ${d.precipProb >= 45 ? 'text-sky-300 font-semibold' : 'text-slate-500'} block mt-0.5">
+              ${d.precipProb}% POP
+            </span>
+            <span class="text-[10px] ${hasMeasurableRain ? 'text-emerald-300 font-bold' : 'text-slate-500'} block">
+              ${d.precipIn.toFixed(2)}"
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 9. 2-MONTH TECHNICIAN CONTROLLER PROGRAMMING ENGINE
+    // =========================================================================
+    function updateTechnicianScheduler(params) {
+      const {
+        month,
+        nextMonth,
+        region,
+        veg,
+        activeTower,
+        m1BaseNetInches,
+        forecast14dRainIn,
+        forecast14dAvgHigh,
+        isLiveForecast,
+        isWinterDormantM1
+      } = params;
+
+      const sunFactor = state.techSunFactor;
+      const slopeMode = state.techSlope;
+      const controllerMode = state.techControllerMode;
+      const prMultiplier = state.techPrMode === 'low_pressure' ? 0.85 : (state.techPrMode === 'high_pressure' ? 1.15 : 1.00);
+
+      let m1NetInches = m1BaseNetInches * sunFactor;
+      if (!isWinterDormantM1 && isLiveForecast) {
+        const forecastWeeklyRainEff = (forecast14dRainIn / 2) * 0.78;
+        const m2TempFactor = computeTempFactor(forecast14dAvgHigh + region.tempOffset);
+        const predictiveGrossWk = Math.max(0.25, month.baseEtoWeekly) * m2TempFactor * region.etMultiplier * veg.kc * sunFactor;
+        const predictiveNetWk = Math.max(0, predictiveGrossWk - forecastWeeklyRainEff);
+        m1NetInches = (predictiveNetWk * 0.55) + (m1NetInches * 0.45);
+      }
+
+      const isWinterDormantM2 = (nextMonth.index === 0 || nextMonth.index === 1 || nextMonth.index === 11) && veg.dormantCapable;
+      let m2NetInches = 0;
+      if (!isWinterDormantM2 && nextMonth.avgHigh >= 42) {
+        const m2TempFactor = computeTempFactor(nextMonth.avgHigh + region.tempOffset);
+        const m2GrossWk = Math.max(0.25, nextMonth.baseEtoWeekly) * m2TempFactor * region.etMultiplier * veg.kc * sunFactor;
+        const m2EffRainWk = (nextMonth.precipIn / 4.33) * 0.75;
+        m2NetInches = Math.max(0, m2GrossWk - m2EffRainWk);
+      }
+
+      m1NetInches = Number(m1NetInches.toFixed(2));
+      m2NetInches = Number(m2NetInches.toFixed(2));
+
+      els.techWindowLabel.textContent = `${month.short} (DAYS 1–30) → ${nextMonth.short} (DAYS 31–60) • ${veg.name.toUpperCase()}`;
+      els.m1CardHeader.textContent = `MONTH 1 (${month.name.toUpperCase()}) • DAYS 1–30`;
+      els.m1PredictiveBadge.textContent = isLiveForecast ? '14D RADAR BLENDED' : 'NOAA NORMALS';
+      els.m1NetIn.textContent = `${m1NetInches.toFixed(2)}" / wk`;
+      els.m1ContextNote.textContent = isLiveForecast
+        ? `Incorporates ${forecast14dRainIn.toFixed(2)}" predicted rain & ${forecast14dAvgHigh}°F avg high over next 14 days.`
+        : `Based on ${month.name} NOAA normals (${month.avgHigh}°F high, ${month.precipIn.toFixed(2)}"/mo rain) & ${Math.round(sunFactor * 100)}% sun.`;
+
+      els.m2CardHeader.textContent = `MONTH 2 (${nextMonth.name.toUpperCase()}) • DAYS 31–60`;
+      els.m2NetIn.textContent = `${m2NetInches.toFixed(2)}" / wk`;
+      els.m2ContextNote.textContent = `Projected ${nextMonth.name} demand (${nextMonth.avgHigh}°F avg high, ${nextMonth.precipIn.toFixed(2)}"/mo rain) before next visit.`;
+
+      let seasonalPctDiff = 0;
+      let seasonalDialTarget = 100;
+      if (m1NetInches <= 0.05 && m2NetInches <= 0.05) {
+        seasonalPctDiff = 0;
+        seasonalDialTarget = 0;
+        els.m2SeasonalPct.textContent = '0% (System Off)';
+        els.m2DialNote.textContent = 'Both months dormant/rain-sufficient; keep controller in OFF / Rain Hold.';
+      } else if (m1NetInches <= 0.05 && m2NetInches > 0.05) {
+        els.m2SeasonalPct.textContent = 'Activate in M2';
+        els.m2DialNote.textContent = `Month 1 requires 0.00"; program Month 2 baseline directly for ${nextMonth.name}.`;
+      } else {
+        seasonalPctDiff = Math.round(((m2NetInches - m1NetInches) / m1NetInches) * 100);
+        seasonalDialTarget = Math.max(10, Math.min(200, 100 + seasonalPctDiff));
+        const sign = seasonalPctDiff > 0 ? '+' : '';
+        els.m2SeasonalPct.textContent = `${sign}${seasonalPctDiff}% (Set ${seasonalDialTarget}%)`;
+        els.m2DialNote.textContent = controllerMode === 'seasonal_adjust'
+          ? `Program Month 1 runtimes at 100%; set/advise ${seasonalDialTarget}% Seasonal Adjust for ${nextMonth.name}.`
+          : `Fixed Mode: Reprogram zone minutes from M1 to M2 values at Day 30 (${sign}${seasonalPctDiff}% change).`;
+      }
+
+      function buildZoneSchedule(profile, netInches, refTempF) {
+        if (netInches <= 0.05) {
+          return {
+            daysPerWeek: 0,
+            dayNames: 'OFF / Rain Hold',
+            totalMinPerDay: 0,
+            cycles: 0,
+            minPerCycle: 0,
+            soakRestMin: 0,
+            cycleText: '0 min (Hold / Winterized)'
+          };
+        }
+
+        const effectivePr = profile.basePr * prMultiplier;
+        const weeklyMinutes = Math.max(4, Math.round((netInches * 60) / (effectivePr * profile.du)));
+
+        let daysPerWeek = 2;
+        if (veg.id === 'annuals' || veg.id === 'vegetables') {
+          daysPerWeek = refTempF >= 83 ? 4 : 3;
+        } else if (veg.id === 'mature_trees') {
+          daysPerWeek = netInches >= 0.65 ? 2 : 1;
+        } else {
+          daysPerWeek = (refTempF >= 85 || netInches >= 1.15) ? 3 : 2;
+        }
+
+        const dayNamesMap = {
+          1: 'Wed (Deep Soak)',
+          2: 'Mon / Thu',
+          3: 'Mon / Wed / Fri',
+          4: 'Mon / Tue / Thu / Sat'
+        };
+
+        const totalMinPerDay = Math.max(3, Math.round(weeklyMinutes / daysPerWeek));
+
+        let maxCycleCap = profile.maxSingleCycleMin;
+        if (region.id === 'north' || region.id === 'east') {
+          maxCycleCap = Math.max(5, Math.round(maxCycleCap * 0.85));
+        }
+
+        let minCyclesBySlope = 1;
+        if (slopeMode === 'moderate') minCyclesBySlope = 2;
+        if (slopeMode === 'steep') minCyclesBySlope = 3;
+
+        const cyclesByInfiltration = Math.ceil(totalMinPerDay / maxCycleCap);
+        const cycles = totalMinPerDay <= 4 ? 1 : Math.max(minCyclesBySlope, cyclesByInfiltration);
+        const minPerCycle = Math.max(2, Math.ceil(totalMinPerDay / cycles));
+        const soakRestMin = cycles > 1 ? (slopeMode === 'steep' ? 45 : 30) : 0;
+
+        const cycleText = cycles > 1
+          ? `${cycles} cycles × ${minPerCycle} min (${soakRestMin}m soak)`
+          : `1 cycle × ${totalMinPerDay} min`;
+
+        return {
+          daysPerWeek,
+          dayNames: dayNamesMap[daysPerWeek] || `${daysPerWeek}x / wk`,
+          totalMinPerDay,
+          cycles,
+          minPerCycle,
+          soakRestMin,
+          cycleText
+        };
+      }
+
+      const ticketLines = [
+        `CENTRAL OHIO IRRIGATION SERVICE TICKET // 60-DAY CONTROLLER SCHEDULE`,
+        `Region: ${region.name} (${region.soilType}) | Tower: ${activeTower.id}`,
+        `Vegetation: ${veg.name} | Exposure: ${Math.round(sunFactor * 100)}% Sun | Slope: ${slopeMode.toUpperCase()}`,
+        `Window: Month 1 (${month.name}: ${m1NetInches.toFixed(2)}"/wk) -> Month 2 (${nextMonth.name}: ${m2NetInches.toFixed(2)}"/wk)`,
+        `Month 2 Seasonal Adjust Dial: ${m1NetInches > 0.05 ? `${seasonalDialTarget}% (${seasonalPctDiff >= 0 ? '+' : ''}${seasonalPctDiff}%)` : 'OFF / N/A'}`,
+        `-----------------------------------------------------------------------`
+      ];
+
+      const rowsHtml = [];
+      const cardsHtml = [];
+
+      CONTROLLER_NOZZLE_PROFILES.forEach((profile) => {
+        const effectivePr = (profile.basePr * prMultiplier).toFixed(2);
+        const m1Sched = buildZoneSchedule(profile, m1NetInches, Math.max(state.tempF, forecast14dAvgHigh));
+        const m2Sched = buildZoneSchedule(profile, m2NetInches, nextMonth.avgHigh);
+
+        const zonePctLabel = m1NetInches <= 0.05
+          ? (m2NetInches > 0.05 ? 'Set M2' : '0%')
+          : `${seasonalPctDiff >= 0 ? '+' : ''}${seasonalPctDiff}%`;
+
+        ticketLines.push(
+          `${profile.name} (PR ${effectivePr} in/hr, DU ${profile.du}):`,
+          `  • M1 (${month.short}): ${m1Sched.dayNames} | ${m1Sched.totalMinPerDay} min/day -> ${m1Sched.cycleText}`,
+          `  • M2 (${nextMonth.short}): ${m2Sched.dayNames} | ${m2Sched.totalMinPerDay} min/day -> ${m2Sched.cycleText}`
+        );
+
+        rowsHtml.push(`
+          <tr class="hover:bg-field-900/80 transition">
+            <td class="py-3.5 px-4 align-top">
+              <div class="font-bold text-white">${profile.name}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${profile.hardware}</div>
+              <div class="font-mono text-[10px] text-sky-400 mt-1">
+                PR: ${effectivePr} in/hr • DU: ${profile.du.toFixed(2)} • <span class="text-slate-400">${profile.replacesRule}</span>
+              </div>
+            </td>
+            <td class="py-3.5 px-4 align-top font-mono text-xs">
+              <div class="text-slate-100 font-bold">${m1Sched.daysPerWeek} Days/Wk</div>
+              <div class="text-slate-400 mt-0.5">${m1Sched.dayNames}</div>
+              ${m2Sched.daysPerWeek !== m1Sched.daysPerWeek ? `<div class="text-emerald-400 text-[10px] mt-1">M2: ${m2Sched.daysPerWeek}d (${m2Sched.dayNames})</div>` : ''}
+            </td>
+            <td class="py-3.5 px-4 align-top font-mono text-xs">
+              <div class="text-sky-300 font-extrabold text-sm">${m1Sched.totalMinPerDay} min / day</div>
+              <div class="text-slate-300 mt-0.5">${m1Sched.cycleText}</div>
+            </td>
+            <td class="py-3.5 px-4 align-top font-mono text-xs">
+              <div class="text-emerald-300 font-extrabold text-sm">${m2Sched.totalMinPerDay} min / day</div>
+              <div class="text-slate-300 mt-0.5">${m2Sched.cycleText}</div>
+            </td>
+            <td class="py-3.5 px-4 align-top font-mono text-xs">
+              <span class="text-slate-200 font-semibold">${m1NetInches.toFixed(2)}"</span>
+              <span class="text-slate-500"> → </span>
+              <span class="text-emerald-300 font-semibold">${m2NetInches.toFixed(2)}"</span>
+            </td>
+            <td class="py-3.5 px-4 align-top text-right font-mono text-xs">
+              <span class="inline-block px-2 py-1 rounded font-bold ${
+                seasonalPctDiff > 0
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                  : seasonalPctDiff < 0
+                  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                  : 'bg-field-800 text-slate-300 border border-field-700'
+              }">
+                ${zonePctLabel}
+              </span>
+            </td>
+          </tr>
+        `);
+
+        cardsHtml.push(`
+          <div class="bg-field-950 border border-field-800 rounded-xl p-4 font-mono text-xs">
+            <div class="flex items-start justify-between gap-2 pb-2 border-b border-field-800">
+              <div>
+                <h4 class="font-sans font-bold text-sm text-white">${profile.name}</h4>
+                <span class="text-[10px] text-slate-400">PR ${effectivePr} in/hr • DU ${profile.du.toFixed(2)}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded bg-field-850 text-sky-300 border border-field-700 text-[11px]">
+                ${m1Sched.daysPerWeek}d/wk
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 mt-2.5">
+              <div>
+                <span class="text-[10px] text-sky-400 block">M1 (${month.short}) PROGRAM</span>
+                <span class="font-bold text-white text-sm">${m1Sched.totalMinPerDay}m/day</span>
+                <span class="text-[11px] text-slate-400 block">${m1Sched.cycleText}</span>
+              </div>
+              <div>
+                <span class="text-[10px] text-emerald-400 block">M2 (${nextMonth.short}) PROGRAM</span>
+                <span class="font-bold text-white text-sm">${m2Sched.totalMinPerDay}m/day</span>
+                <span class="text-[11px] text-slate-400 block">${m2Sched.cycleText}</span>
+              </div>
+            </div>
+          </div>
+        `);
+      });
+
+      els.techScheduleTbody.innerHTML = rowsHtml.join('');
+      els.techZoneCards.innerHTML = cardsHtml.join('');
+
+      ticketLines.push(
+        `-----------------------------------------------------------------------`,
+        `Field Note: ${region.soilNote}`
+      );
+      state.lastTicketText = ticketLines.join('\n');
+    }
+
+    // =========================================================================
+    // 10. MASTER RECALCULATE ORCHESTRATOR
+    // =========================================================================
+    function recalculate() {
+      const month = COLUMBUS_MONTHS[state.monthIdx];
+      const nextMonth = COLUMBUS_MONTHS[(state.monthIdx + 1) % 12];
+      const region = COLUMBUS_REGIONS.find((r) => r.id === state.regionId);
+      const veg = VEGETATION_TYPES.find((v) => v.id === state.vegId);
+      const activeTower = getActiveTower();
+
+      els.towerCallsignBadge.textContent = activeTower.id;
+      els.towerStationName.textContent = activeTower.name;
+
+      const hasLiveForTower = state.liveWeather && state.liveWeather.stationId === activeTower.id;
+      const forecastDays = hasLiveForTower && state.liveWeather.forecast14Days
+        ? state.liveWeather.forecast14Days
+        : buildSeasonal14DayFallback(state.monthIdx);
+
+      const forecast14dRainIn = hasLiveForTower
+        ? state.liveWeather.forecast14DayRainIn
+        : Number(forecastDays.reduce((s, d) => s + d.precipIn, 0).toFixed(2));
+
+      const forecast14dAvgHigh = hasLiveForTower
+        ? state.liveWeather.forecast14DayAvgHigh
+        : Math.round(forecastDays.reduce((s, d) => s + d.highF, 0) / forecastDays.length);
+
+      els.forecast14dRain.textContent = `${forecast14dRainIn.toFixed(2)}"`;
+      els.forecast14dHigh.textContent = `${forecast14dAvgHigh}°F`;
+      render14DayForecastStrip(forecastDays, hasLiveForTower);
+
+      if (hasLiveForTower) {
+        els.towerObsTime.textContent = state.liveWeather.obsTimeStr;
+        els.towerTempDew.textContent = `${state.liveWeather.tempF}°F / ${state.liveWeather.dewpointF !== null ? state.liveWeather.dewpointF + '°F' : '--'}`;
+        els.towerHumidity.textContent = `${state.liveWeather.humidity}%`;
+        els.towerWind.textContent = state.liveWeather.gustMph
+          ? `${state.liveWeather.windMph} G${state.liveWeather.gustMph} mph`
+          : `${state.liveWeather.windMph} mph`;
+        els.towerPressure.textContent = state.liveWeather.pressureInHg
+          ? `${state.liveWeather.pressureInHg} inHg`
+          : '--.-- inHg';
+        els.towerPrecip.textContent = state.liveWeather.stationPrecipLabel;
+        els.tower7dRain.textContent = `${state.liveWeather.precip7DayIn.toFixed(2)}" (7d)`;
+      } else {
+        els.towerObsTime.textContent = 'Not Synced (Click Sync)';
+        els.towerTempDew.textContent = '--°F / --°F';
+        els.towerHumidity.textContent = '--%';
+        els.towerWind.textContent = '-- mph';
+        els.towerPressure.textContent = '--.-- inHg';
+        els.towerPrecip.textContent = '--.--"';
+        els.tower7dRain.textContent = '--.--"';
+      }
+
+      const rawTempF = Number(state.tempF);
+      const isSyncedToSlider = hasLiveForTower && rawTempF === state.liveWeather.tempF;
+      const appliedOffset = isSyncedToSlider ? 0 : region.tempOffset;
+      const effectiveTempF = rawTempF + appliedOffset;
+
+      els.tempDisplayF.textContent = `${rawTempF}°F`;
+      els.tempSourceTag.textContent = isSyncedToSlider ? `LIVE ${activeTower.id}` : 'MANUAL / NORM';
+
+      const thermal = getThermalClassification(effectiveTempF);
+      els.thermalZoneBadge.textContent = thermal.zone;
+      els.thermalZoneBadge.className = `inline-flex items-center gap-1.5 px-3 py-1 rounded-lg font-mono text-xs font-bold uppercase tracking-wide border ${thermal.badgeClass}`;
+      els.thermalZoneSub.textContent =
+        appliedOffset !== 0
+          ? `${thermal.sub} (${region.name}: ${effectiveTempF}°F eff.)`
+          : thermal.sub;
+
+      els.monthClimateStrip.innerHTML = `
+        <div>
+          <span class="text-slate-500 block text-[10px]">AVG HIGH / LOW</span>
+          <span class="text-slate-100 font-bold">${month.avgHigh}°F / ${month.avgLow}°F</span>
+        </div>
+        <div>
+          <span class="text-slate-500 block text-[10px]">HIST. RAINFALL</span>
+          <span class="text-sky-400 font-bold">${month.precipIn.toFixed(2)}" (${month.rainyDays}d)</span>
+        </div>
+        <div>
+          <span class="text-slate-500 block text-[10px]">AVG REL. HUMIDITY</span>
+          <span class="text-slate-100 font-bold">${month.humidity}% RH</span>
+        </div>
+        <div>
+          <span class="text-slate-500 block text-[10px]">DAYLIGHT / BASE ETo</span>
+          <span class="text-emerald-400 font-bold">${month.daylightHrs}h / ${month.baseEtoWeekly.toFixed(2)}" wk</span>
+        </div>
+      `;
+
+      const tempFactor = computeTempFactor(effectiveTempF);
+      const solarAnchoredEto = Math.max(0.25, month.baseEtoWeekly);
+      let weeklyRefEto = solarAnchoredEto * tempFactor * region.etMultiplier;
+
+      const activeHumidity = hasLiveForTower ? state.liveWeather.humidity : month.humidity;
+      if (hasLiveForTower) {
+        if (state.liveWeather.humidity > 80) weeklyRefEto *= 0.90;
+        if (state.liveWeather.humidity < 45) weeklyRefEto *= 1.12;
+        if (state.liveWeather.windMph > 14) weeklyRefEto *= 1.10;
+      }
+
+      let grossWeeklyInches = effectiveTempF < 35 ? 0 : weeklyRefEto * veg.kc;
+
+      const isWinterDormantMonth = month.index === 0 || month.index === 1 || month.index === 11;
+      if (isWinterDormantMonth && veg.dormantCapable && effectiveTempF < 62) {
+        grossWeeklyInches = 0;
+      }
+
+      let weeklyEffectiveRain = (month.precipIn / 4.33) * 0.75;
+      let rainSourceLabel = 'NOAA Avg';
+
+      if (state.recentRainMode !== 'historical') {
+        const manualRain = parseFloat(state.recentRainMode);
+        weeklyEffectiveRain = manualRain * 0.80;
+        rainSourceLabel = 'Manual Override';
+      } else if (hasLiveForTower) {
+        const past7Eff = state.liveWeather.precip7DayIn * 0.80;
+        const next14WeeklyEff = (forecast14dRainIn / 2) * 0.75;
+        weeklyEffectiveRain = (past7Eff * 0.60) + (next14WeeklyEff * 0.40);
+        rainSourceLabel = `${activeTower.id} 7d+14d`;
+      }
+
+      const netSupplementalInches = Math.max(0, grossWeeklyInches - weeklyEffectiveRain);
+
+      els.primaryOutputCard.className = `bg-field-900 border-2 ${thermal.borderClass} rounded-2xl p-5 sm:p-6 shadow-2xl relative overflow-hidden transition-colors`;
+      els.hydroLevelTag.textContent = thermal.levelTag;
+      els.hydroLevelTag.className = `font-mono text-xs font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-md ${thermal.levelBg}`;
+      els.hydroActionStatus.textContent = thermal.actionText;
+      els.hydroActionStatus.className = `font-mono text-xs font-bold uppercase ${thermal.actionColor}`;
+      els.hydroSubtitle.textContent = `${veg.name} • ${region.name}`;
+
+      if (effectiveTempF < 35 || (isWinterDormantMonth && grossWeeklyInches === 0)) {
+        els.hydroProtocolTitle.textContent = 'Winterize & Isolate System';
+        els.outWeeklyInches.textContent = '0.00"';
+        els.outNetSupplement.textContent = 'Lines blown out • Zero irrigation';
+        els.outNetSupplement.className = 'font-mono text-[11px] text-sky-400 block mt-1';
+        els.outGallons.textContent = '0';
+        els.outGallonsUnit.textContent = veg.unitType === 'tree' ? 'gal / tree' : 'gal / 100 sq ft';
+        els.outEtoRate.textContent = 'Dormant / Frozen Soil';
+        els.outFrequency.textContent = '0x / week (System Winterized)';
+        els.outRuntime.textContent = '0 mins — Backflow valves open at 45°';
+        els.outHeadNotes.textContent = 'Spray: 0m • Rotor: 0m (Winterized)';
+        els.outWindow.textContent = 'N/A — Resume after Apr 25 avg frost';
+      } else if (netSupplementalInches <= 0.08) {
+        els.hydroProtocolTitle.textContent = 'Hold Irrigation — Rain Sufficient';
+        els.outWeeklyInches.textContent = `${grossWeeklyInches.toFixed(2)}"`;
+        els.outNetSupplement.textContent = `Covered by ${weeklyEffectiveRain.toFixed(2)}" eff. rain`;
+        els.outNetSupplement.className = 'font-mono text-[11px] text-emerald-400 block mt-1';
+
+        const grossGal = veg.unitType === 'tree'
+          ? Math.round(grossWeeklyInches * 14)
+          : Math.round(grossWeeklyInches * 62.3);
+        els.outGallons.textContent = grossGal;
+        els.outGallonsUnit.textContent = veg.unitType === 'tree' ? 'gal / tree demand' : 'gal / 100 sq ft demand';
+        els.outEtoRate.textContent = `Est. ETo: ${(weeklyRefEto / 7).toFixed(2)}" / day`;
+        els.outFrequency.textContent = 'Skip Cycle (Rain Sensor Hold)';
+        els.outRuntime.textContent = '0 mins supplemental (Check containers)';
+        els.outHeadNotes.textContent = 'Spray: 0m • Rotor: 0m (Rain Hold)';
+        els.outWindow.textContent = '05:00 AM – 08:30 AM (If spot-watering pots)';
+      } else {
+        const totalWeeklyMinutes = Math.max(8, Math.round((netSupplementalInches / veg.precipRateInPerHr) * 60));
+        const isHighHeat = effectiveTempF >= 85;
+        const cyclesPerWeek = veg.id === 'annuals' ? (isHighHeat ? 5 : 3) : (isHighHeat ? 3 : 2);
+        const minsPerSession = Math.max(5, Math.round(totalWeeklyMinutes / cyclesPerWeek));
+
+        const needsCycleSoak = (region.id === 'north' || region.id === 'east' || region.id === 'west') && minsPerSession > 12;
+        const runtimeStr = needsCycleSoak
+          ? `${cyclesPerWeek}x/wk: 2 cycles × ${Math.ceil(minsPerSession / 2)} min (30m soak rest)`
+          : `${cyclesPerWeek}x/wk: ~${minsPerSession} min per session`;
+
+        const sprayMinsWk = Math.max(4, Math.round((netSupplementalInches / (1.50 * 0.65)) * 60));
+        const rotorMinsWk = Math.max(10, Math.round((netSupplementalInches / (0.42 * 0.72)) * 60));
+
+        els.hydroProtocolTitle.textContent = isHighHeat
+          ? 'High-ET Deep Soak Protocol'
+          : (effectiveTempF <= 55 ? 'Light Transitional Moisture' : 'Deep & Infrequent Soak');
+
+        els.outWeeklyInches.textContent = `${netSupplementalInches.toFixed(2)}"`;
+        els.outNetSupplement.textContent = `Demand ${grossWeeklyInches.toFixed(2)}" − ${weeklyEffectiveRain.toFixed(2)}" rain`;
+        els.outNetSupplement.className = 'font-mono text-[11px] text-amber-300 block mt-1';
+
+        const netGal = veg.unitType === 'tree'
+          ? Math.max(3, Math.round(netSupplementalInches * 15))
+          : Math.max(5, Math.round(netSupplementalInches * 62.3));
+
+        els.outGallons.textContent = netGal;
+        els.outGallonsUnit.textContent = veg.unitType === 'tree' ? 'gal / tree / wk' : 'gal / 100 sq ft / wk';
+        els.outEtoRate.textContent = `Est. ETo: ${(weeklyRefEto / 7).toFixed(2)}" / day`;
+        els.outFrequency.textContent = isHighHeat ? veg.frequencyHot : veg.frequencyActive;
+        els.outRuntime.textContent = runtimeStr;
+        els.outHeadNotes.textContent = `Fixed Spray: ~${sprayMinsWk}m/wk • Rotor: ~${rotorMinsWk}m/wk`;
+        els.outWindow.textContent = effectiveTempF >= 75
+          ? '04:30 AM – 08:00 AM (Anti-fungal window)'
+          : '06:00 AM – 09:30 AM (Post-frost dawn)';
+      }
+
+      els.frostRiskLabel.textContent = effectiveTempF <= 34 ? 'ACTIVE FREEZE WARNING' : month.frostStatus;
+      if (effectiveTempF <= 34 || month.frostTone === 'freeze') {
+        els.frostRiskLabel.className = 'font-bold text-sky-300 mt-0.5 block';
+        els.frostRiskBox.className = 'rounded-xl p-3 border bg-sky-950/40 border-sky-500/40';
+      } else if (month.frostTone === 'caution') {
+        els.frostRiskLabel.className = 'font-bold text-amber-300 mt-0.5 block';
+        els.frostRiskBox.className = 'rounded-xl p-3 border bg-amber-950/30 border-amber-500/40';
+      } else {
+        els.frostRiskLabel.className = 'font-bold text-emerald-400 mt-0.5 block';
+        els.frostRiskBox.className = 'rounded-xl p-3 border bg-field-950 border-field-700';
+      }
+
+      if (effectiveTempF >= 74 && activeHumidity >= 68) {
+        els.fungalRiskLabel.textContent = `HIGH BLIGHT/PATCH (RH ${activeHumidity}%)`;
+        els.fungalRiskLabel.className = 'font-bold text-rose-400 mt-0.5 block';
+        els.fungalRiskBox.className = 'rounded-xl p-3 border bg-rose-950/30 border-rose-500/40';
+      } else if (effectiveTempF >= 65 && activeHumidity >= 65) {
+        els.fungalRiskLabel.textContent = `MODERATE (RH ${activeHumidity}%)`;
+        els.fungalRiskLabel.className = 'font-bold text-amber-300 mt-0.5 block';
+        els.fungalRiskBox.className = 'rounded-xl p-3 border bg-field-950 border-field-700';
+      } else {
+        els.fungalRiskLabel.textContent = `LOW RISK (RH ${activeHumidity}%)`;
+        els.fungalRiskLabel.className = 'font-bold text-emerald-400 mt-0.5 block';
+        els.fungalRiskBox.className = 'rounded-xl p-3 border bg-field-950 border-field-700';
+      }
+
+      const diffFromAvgHigh = effectiveTempF - month.avgHigh;
+      const diffSign = diffFromAvgHigh > 0 ? '+' : '';
+      els.anomalyBadge.textContent = `${diffSign}${diffFromAvgHigh}°F vs Avg High`;
+      els.anomalyBadge.className = `font-mono text-xs px-2.5 py-1 rounded-md border ${
+        diffFromAvgHigh >= 6
+          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+          : diffFromAvgHigh <= -6
+          ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+          : 'bg-field-800 text-slate-300 border-field-600'
+      }`;
+
+      els.compMonthName.textContent = month.name;
+      els.compNormRange.textContent = `Low ${month.avgLow}°F / High ${month.avgHigh}°F`;
+
+      const lowPct = Math.max(0, Math.min(100, ((month.avgLow - 20) / 85) * 100));
+      const highPct = Math.max(0, Math.min(100, ((month.avgHigh - 20) / 85) * 100));
+      const selPct = Math.max(0, Math.min(100, ((effectiveTempF - 20) / 85) * 100));
+
+      els.compHistBand.style.left = `${lowPct}%`;
+      els.compHistBand.style.width = `${Math.max(4, highPct - lowPct)}%`;
+      els.compSelectedMarker.style.left = `calc(${selPct}% - 3px)`;
+
+      const monthlyDemand = grossWeeklyInches * 4.33;
+      const monthlyEffRain = weeklyEffectiveRain * 4.33;
+      const monthlyBalance = monthlyEffRain - monthlyDemand;
+
+      els.compMonthlyDemand.textContent = `${monthlyDemand.toFixed(2)} in/mo`;
+      els.compRainSource.textContent = rainSourceLabel;
+      els.compEffectiveRain.textContent = `${monthlyEffRain.toFixed(2)} in/mo`;
+
+      if (monthlyBalance >= 0) {
+        els.compMoistureBalance.textContent = `+${monthlyBalance.toFixed(2)}" SURPLUS`;
+        els.compMoistureBalance.className = 'font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      } else {
+        els.compMoistureBalance.textContent = `${monthlyBalance.toFixed(2)}" DEFICIT`;
+        els.compMoistureBalance.className = 'font-mono font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30';
+      }
+
+      updateTechnicianScheduler({
+        month,
+        nextMonth,
+        region,
+        veg,
+        activeTower,
+        m1BaseNetInches: netSupplementalInches,
+        forecast14dRainIn,
+        forecast14dAvgHigh,
+        isLiveForecast: hasLiveForTower,
+        isWinterDormantM1: effectiveTempF < 35 || (isWinterDormantMonth && grossWeeklyInches === 0)
+      });
+
+      const notes = [
+        {
+          tag: 'SOIL & RUNOFF',
+          tagColor: 'text-sky-400',
+          text: `<strong>${region.soilType} (${region.infiltrationRate}):</strong> ${region.soilNote}`
+        },
+        {
+          tag: 'BOTANICAL',
+          tagColor: 'text-emerald-400',
+          text: `<strong>${veg.name} (Root Zone ${veg.rootDepth}):</strong> ${veg.guidance}`
+        },
+        {
+          tag: 'SEASONAL & 60-DAY',
+          tagColor: 'text-amber-400',
+          text: `<strong>${month.name} → ${nextMonth.name} Outlook:</strong> ${month.seasonNote}`
+        }
+      ];
+
+      els.fieldNotesList.innerHTML = notes.map((n) => `
+        <li class="bg-field-950/90 border border-field-800 rounded-xl p-3.5">
+          <span class="font-mono text-[10px] font-bold uppercase tracking-wider ${n.tagColor} block mb-1">// ${n.tag}</span>
+          <p class="text-slate-300">${n.text}</p>
+        </li>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 11. LIVE NWS / FAA TOWER TELEMETRY + 14-DAY PREDICTIVE FORECAST SYNC
+    // =========================================================================
+    async function fetchLiveTowerTelemetry() {
+      const tower = getActiveTower();
+      els.btnLiveWeather.disabled = true;
+      els.liveSpinner.classList.remove('hidden');
+      els.liveRadarIcon.classList.add('hidden');
+      els.statusText.textContent = `QUERYING NWS/FAA TOWER ${tower.id} + 14-DAY FORECAST...`;
+
+      try {
+        const nwsUrl = `https://api.weather.gov/stations/${tower.id}/observations/latest`;
+
+        const openMeteoUrl =
+          `https://api.open-meteo.com/v1/forecast?latitude=${tower.lat}&longitude=${tower.lon}` +
+          `&current=temperature_2m,relative_humidity_2m,dew_point_2m,wind_speed_10m,wind_gusts_10m,surface_pressure` +
+          `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max` +
+          `&past_days=7&forecast_days=14` +
+          `&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FNew_York`;
+
+        const [nwsRes, meteoRes] = await Promise.all([
+          fetch(nwsUrl).catch(() => null),
+          fetch(openMeteoUrl)
+        ]);
+
+        if (!meteoRes || !meteoRes.ok) {
+          throw new Error('Forecast & telemetry network request failed');
+        }
+        const meteoData = await meteoRes.json();
+
+        const dailyTimes = meteoData.daily?.time || [];
+        const dailyMax = meteoData.daily?.temperature_2m_max || [];
+        const dailyMin = meteoData.daily?.temperature_2m_min || [];
+        const dailyPrecip = meteoData.daily?.precipitation_sum || [];
+        const dailyPop = meteoData.daily?.precipitation_probability_max || [];
+
+        const pastSliceCount = Math.min(7, Math.max(0, dailyPrecip.length - 14));
+        const past7Days = dailyPrecip.slice(0, pastSliceCount);
+        const precip7DayIn = past7Days.reduce((acc, val) => acc + (Number(val) || 0), 0);
+
+        const forecast14Days = [];
+        let forecast14DayRainIn = 0;
+        let forecast14DayHighSum = 0;
+
+        for (let i = pastSliceCount; i < dailyTimes.length; i++) {
+          const dtObj = new Date(dailyTimes[i] + 'T12:00:00');
+          const hi = Math.round(Number(dailyMax[i]) || 70);
+          const lo = Math.round(Number(dailyMin[i]) || 50);
+          const pIn = Number(dailyPrecip[i]) || 0;
+          const pop = Math.round(Number(dailyPop[i]) || 0);
+
+          forecast14DayRainIn += pIn;
+          forecast14DayHighSum += hi;
+
+          forecast14Days.push({
+            dateLabel: dtObj.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }),
+            highF: hi,
+            lowF: lo,
+            precipProb: pop,
+            precipIn: Number(pIn.toFixed(2))
+          });
+        }
+
+        const forecast14DayAvgHigh = forecast14Days.length > 0
+          ? Math.round(forecast14DayHighSum / forecast14Days.length)
+          : COLUMBUS_MONTHS[new Date().getMonth()].avgHigh;
+
+        let obsTempF = Math.round(meteoData.current.temperature_2m);
+        let obsDewF = typeof meteoData.current.dew_point_2m === 'number'
+          ? Math.round(meteoData.current.dew_point_2m)
+          : null;
+        let obsHumidity = Math.round(meteoData.current.relative_humidity_2m);
+        let obsWindMph = Math.round(meteoData.current.wind_speed_10m);
+        let obsGustMph = typeof meteoData.current.wind_gusts_10m === 'number' && meteoData.current.wind_gusts_10m > obsWindMph + 2
+          ? Math.round(meteoData.current.wind_gusts_10m)
+          : null;
+        let obsPressureInHg = typeof meteoData.current.surface_pressure === 'number'
+          ? (meteoData.current.surface_pressure * 0.02953).toFixed(2)
+          : null;
+        let stationPrecipLabel = '0.00" (1h)';
+        let obsTimeStr = new Date().toLocaleTimeString('en-US', {
+          timeZone: 'America/New_York',
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZoneName: 'short'
+        });
+        let sourceTag = `${tower.id} COORD-SYNC`;
+
+        if (nwsRes && nwsRes.ok) {
+          const nwsJson = await nwsRes.json();
+          const props = nwsJson.properties || {};
+          let usedNwsSensor = false;
+
+          if (props.temperature && typeof props.temperature.value === 'number') {
+            obsTempF = Math.round((props.temperature.value * 9) / 5 + 32);
+            usedNwsSensor = true;
+          }
+          if (props.dewpoint && typeof props.dewpoint.value === 'number') {
+            obsDewF = Math.round((props.dewpoint.value * 9) / 5 + 32);
+          }
+          if (props.relativeHumidity && typeof props.relativeHumidity.value === 'number') {
+            obsHumidity = Math.round(props.relativeHumidity.value);
+          }
+          if (props.windSpeed && typeof props.windSpeed.value === 'number') {
+            obsWindMph = Math.round(props.windSpeed.value * 0.621371);
+          }
+          if (props.windGust && typeof props.windGust.value === 'number') {
+            obsGustMph = Math.round(props.windGust.value * 0.621371);
+          }
+          if (props.barometricPressure && typeof props.barometricPressure.value === 'number') {
+            obsPressureInHg = (props.barometricPressure.value * 0.0002953).toFixed(2);
+          }
+
+          if (props.precipitationLastHour && typeof props.precipitationLastHour.value === 'number') {
+            const in1h = (props.precipitationLastHour.value * 39.3701).toFixed(2);
+            stationPrecipLabel = `${in1h}" (1h)`;
+          } else if (props.precipitationLast6Hours && typeof props.precipitationLast6Hours.value === 'number') {
+            const in6h = (props.precipitationLast6Hours.value * 39.3701).toFixed(2);
+            stationPrecipLabel = `${in6h}" (6h)`;
+          } else if (props.precipitationLast24Hours && typeof props.precipitationLast24Hours.value === 'number') {
+            const in24h = (props.precipitationLast24Hours.value * 39.3701).toFixed(2);
+            stationPrecipLabel = `${in24h}" (24h)`;
+          }
+
+          if (props.timestamp) {
+            const dt = new Date(props.timestamp);
+            obsTimeStr = dt.toLocaleTimeString('en-US', {
+              timeZone: 'America/New_York',
+              hour: '2-digit',
+              minute: '2-digit',
+              timeZoneName: 'short'
+            });
+          }
+          if (usedNwsSensor) {
+            sourceTag = `${tower.id} NWS/FAA TOWER`;
+          }
+        }
+
+        const nowMonth = new Date().getMonth();
+        const clampedTemp = Math.max(20, Math.min(105, obsTempF));
+
+        state.liveWeather = {
+          stationId: tower.id,
+          stationName: tower.name,
+          obsTimeStr,
+          tempF: obsTempF,
+          dewpointF: obsDewF,
+          humidity: obsHumidity,
+          windMph: obsWindMph,
+          gustMph: obsGustMph,
+          pressureInHg: obsPressureInHg,
+          stationPrecipLabel,
+          precip7DayIn: Number(precip7DayIn.toFixed(2)),
+          forecast14DayRainIn: Number(forecast14DayRainIn.toFixed(2)),
+          forecast14DayAvgHigh,
+          forecast14Days
+        };
+
+        state.monthIdx = nowMonth;
+        state.tempF = clampedTemp;
+        state.recentRainMode = 'historical';
+        els.recentRainSelect.value = 'historical';
+        els.tempSlider.value = clampedTemp;
+
+        els.statusDot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-pulse inline-block shrink-0';
+        els.statusText.textContent = `LIVE ${sourceTag} + 14-DAY FORECAST ACTIVE (${obsTimeStr})`;
+        els.liveTelemetryReadout.textContent =
+          `${tower.id}: ${obsTempF}°F • 7D PAST RAIN: ${precip7DayIn.toFixed(2)}" • 14D FORECAST: ${forecast14DayRainIn.toFixed(2)}" (${forecast14DayAvgHigh}°F AVG HI)`;
+
+        renderMonthButtons();
+        recalculate();
+      } catch (err) {
+        state.liveWeather = null;
+        els.statusDot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block shrink-0';
+        els.statusText.textContent = 'LIVE SYNC UNAVAILABLE — USING NOAA 1991–2020 COLUMBUS HISTORICAL NORMALS';
+        els.liveTelemetryReadout.textContent = '14-DAY OUTLOOK: NOAA Seasonal Baseline Active';
+        recalculate();
+      } finally {
+        els.btnLiveWeather.disabled = false;
+        els.liveSpinner.classList.add('hidden');
+        els.liveRadarIcon.classList.remove('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 12. CLIPBOARD EXPORT FOR TECHNICIAN SERVICE TICKET (EXEC-COMMAND SAFE)
+    // =========================================================================
+    function copyTechnicianTicket() {
+      const textToCopy = state.lastTicketText || 'No schedule calculated yet.';
+      const textarea = document.createElement('textarea');
+      textarea.value = textToCopy;
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (e) {
+        copied = false;
+      }
+      document.body.removeChild(textarea);
+
+      els.copyFeedbackBanner.classList.remove('hidden');
+      if (copied) {
+        els.copyFeedbackText.textContent = '60-Day Technician Controller Schedule copied to clipboard — ready to paste into service ticket or invoice.';
+        els.copyTicketLabel.textContent = 'Copied to Clipboard!';
+        setTimeout(() => {
+          els.copyTicketLabel.textContent = 'Copy Technician Service Ticket / Controller Summary';
+        }, 2500);
+      } else {
+        els.copyFeedbackText.textContent = 'Unable to auto-copy in this browser frame — please select and copy from the schedule table.';
+      }
+    }
+
+    // =========================================================================
+    // 13. EVENT LISTENERS & BOOTSTRAP
+    // =========================================================================
+    els.tempSlider.addEventListener('input', (e) => {
+      state.tempF = parseInt(e.target.value, 10);
+      recalculate();
+    });
+
+    els.btnTempMinus.addEventListener('click', () => {
+      state.tempF = Math.max(20, state.tempF - 5);
+      els.tempSlider.value = state.tempF;
+      recalculate();
+    });
+
+    els.btnTempPlus.addEventListener('click', () => {
+      state.tempF = Math.min(105, state.tempF + 5);
+      els.tempSlider.value = state.tempF;
+      recalculate();
+    });
+
+    els.btnSnapHistorical.addEventListener('click', () => {
+      const monthAvgHigh = COLUMBUS_MONTHS[state.monthIdx].avgHigh;
+      state.tempF = monthAvgHigh;
+      els.tempSlider.value = monthAvgHigh;
+      recalculate();
+    });
+
+    els.recentRainSelect.addEventListener('change', (e) => {
+      state.recentRainMode = e.target.value;
+      recalculate();
+    });
+
+    els.towerOverrideSelect.addEventListener('change', (e) => {
+      state.towerOverride = e.target.value;
+      fetchLiveTowerTelemetry();
+    });
+
+    els.btnLiveWeather.addEventListener('click', fetchLiveTowerTelemetry);
+
+    els.techSunSelect.addEventListener('change', (e) => {
+      state.techSunFactor = parseFloat(e.target.value);
+      recalculate();
+    });
+
+    els.techSlopeSelect.addEventListener('change', (e) => {
+      state.techSlope = e.target.value;
+      recalculate();
+    });
+
+    els.techControllerMode.addEventListener('change', (e) => {
+      state.techControllerMode = e.target.value;
+      recalculate();
+    });
+
+    els.techPrOverride.addEventListener('change', (e) => {
+      state.techPrMode = e.target.value;
+      recalculate();
+    });
+
+    els.btnCopyTicket.addEventListener('click', copyTechnicianTicket);
+    els.btnDismissCopy.addEventListener('click', () => {
+      els.copyFeedbackBanner.classList.add('hidden');
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      els.tempSlider.value = state.tempF;
+      renderMonthButtons();
+      renderRegionButtons();
+      renderVegButtons();
+      recalculate();
+    });
+  </script>
+</body>
+</html>
